@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if mode == "login" %}Вход{% else %}Регистрация{% endif %} · Viggo{% endblock %}
+{% block nav %}{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block content %}
+<main class="auth">
+  <a class="brand auth-brand" href="/"><img src="{% static 'img/logo-mark.png' %}" alt="" width="40" height="40">Viggo</a>
+  <div class="auth-card">
+    {% if mode == "login" %}
+      <h1 class="h2">С возвращением</h1>
+      <p class="muted">Войди, чтобы продолжить учёбу с того места, где остановился.</p>
+    {% else %}
+      <h1 class="h2">Создай аккаунт</h1>
+      <p class="muted">Viggo запомнит твой уровень и цели и будет объяснять под тебя.</p>
+    {% endif %}
+
+    <form id="auth-form" data-mode="{{ mode }}" novalidate>
+      <div class="form-error" id="form-error" role="alert" hidden></div>
+      {% if mode == "register" %}
+      <div class="field">
+        <label for="name">Как тебя зовут</label>
+        <input id="name" name="name" type="text" autocomplete="given-name" required minlength="2" maxlength="60">
+        <p class="field-error" id="err-name"></p>
+      </div>
+      {% endif %}
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+        <p class="field-error" id="err-email"></p>
+      </div>
+      <div class="field">
+        <label for="password">Пароль</label>
+        <div class="pass-wrap">
+          <input id="password" name="password" type="password" required minlength="8" maxlength="128"
+                 autocomplete="{% if mode == 'login' %}current-password{% else %}new-password{% endif %}">
+          <button class="pass-toggle" type="button" id="pass-toggle" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        {% if mode == "register" %}
+        <div class="strength" aria-hidden="true"><span id="strength-bar"></span></div>
+        <p class="hint" id="strength-text">Минимум 8 символов. Не только цифры и не слишком простой.</p>
+        {% endif %}
+        <p class="field-error" id="err-password"></p>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit" id="submit">
+        {% if mode == "login" %}Войти{% else %}Создать аккаунт{% endif %}
+      </button>
+    </form>
+
+    <p class="auth-switch">
+      {% if mode == "login" %}Нет аккаунта? <a href="/register/">Зарегистрироваться</a>
+      {% else %}Уже есть аккаунт? <a href="/login/">Войти</a>{% endif %}
+    </p>
+  </div>
+  <p class="auth-foot muted small"><a href="/help/#privacy">Как мы храним данные</a></p>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/auth.js' %}"></script>{% endblock %}

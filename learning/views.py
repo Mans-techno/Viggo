@@ -1,0 +1,166 @@
+from django.conf import settings
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers, status
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
+
+from accounts.views import SecureAPIView
+
+from . import ai
+from .models import Conversation, MemoryFact, Message
+
+MAX_MESSAGE = 4000
+
+
+class ConversationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Conversation
+        fields = ("id", "title", "subject", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Message
+        fields = ("id", "role", "content", "created_at", "is_demo")
+
+
+class FactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MemoryFact
+        fields = ("id", "text", "source", "created_at")
+
+
+class SendSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=MAX_MESSAGE, trim_whitespace=True)
+
+
+def own_conversation(request, pk):
+    # Всегда фильтруем по владельцу: чужой диалог = 404, а не 403
+    return get_object_or_404(Conversation, pk=pk, user=request.user)
+
+
+class ConversationListView(SecureAPIView):
+    def get(self, request):
+        qs = Conversation.objects.filter(user=request.user)[:200]
+        return Response({"conversations": ConversationSerializer(qs, many=True).data})
+
+    def post(self, request):
+        s = ConversationSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        conv = s.save(user=request.user)
+        return Response({"conversation": ConversationSerializer(conv).data}, status=status.HTTP_201_CREATED)
+
+
+class ConversationDetailView(SecureAPIView):
+    def patch(self, request, pk):
+        conv = own_conversation(request, pk)
+        s = ConversationSerializer(conv, data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response({"conversation": s.data})
+
+    def delete(self, request, pk):
+        own_conversation(request, pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MessagesView(SecureAPIView):
+    def get_throttles(self):
+        if self.request.method == "POST":
+            self.throttle_scope = "chat"
+            return [ScopedRateThrottle(), UserRateThrottle()]
+        return super().get_throttles()
+
+    def get(self, request, pk):
+        conv = own_conversation(request, pk)
+        return Response({"conversation": ConversationSerializer(conv).data,
+                         "messages": MessageSerializer(conv.messages.all()[:500], many=True).data})
+
+    def post(self, request, pk):
+        conv = own_conversation(request, pk)
+        s = SendSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        text = s.validated_data["content"]
+        user = request.user
+
+        with transaction.atomic():
+            user_msg = Message.objects.create(conversation=conv, role="user", content=text)
+            if not conv.title:
+                conv.title = text[:60]
+            learned = remember(user, text) if user.auto_memory else []
+
+        facts = list(user.memory.values_list("text", flat=True))
+        # Демо-ответы в контекст модели не попадают
+        history = [{"role": m.role, "content": m.content}
+                   for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
+        reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts), history)
+        demo = reply is None
+        if demo:
+            reply = ai.demo_reply(user, facts)
+
+        bot_msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
+                                         is_demo=demo, model=model_id)
+        conv.save(update_fields=["title", "updated_at"])
+        return Response({
+            "user_message": MessageSerializer(user_msg).data,
+            "assistant_message": MessageSerializer(bot_msg).data,
+            "learned": learned,
+            "demo": demo,
+            "conversation": ConversationSerializer(conv).data,
+        }, status=status.HTTP_201_CREATED)
+
+
+def remember(user, text):
+    learned = []
+    for key, fact in ai.extract_facts(text):
+        if key:
+            user.memory.filter(key=key).delete()  # имя или возраст бывают одни: заменяем старое
+        elif user.memory.filter(text__iexact=fact).exists():
+            continue
+        if user.memory.count() >= ai.MAX_FACTS:
+            # Сначала забываем самый старый автоматический факт; добавленные вручную не трогаем
+            oldest = user.memory.filter(source="auto").order_by("created_at").first()
+            if oldest is None:
+                break
+            oldest.delete()
+        MemoryFact.objects.create(user=user, key=key, text=fact, source="auto")
+        learned.append(fact)
+    return learned
+
+
+class MemoryView(SecureAPIView):
+    def get(self, request):
+        return Response({"facts": FactSerializer(request.user.memory.all(), many=True).data})
+
+    def post(self, request):
+        text = str(request.data.get("text", "")).strip()[:200]
+        if len(text) < 2:
+            return Response({"error": "Напиши факт хотя бы из двух символов"}, status=400)
+        if request.user.memory.count() >= ai.MAX_FACTS:
+            return Response({"error": f"В памяти не больше {ai.MAX_FACTS} фактов. Удали ненужные."}, status=400)
+        fact = MemoryFact.objects.create(user=request.user, text=text, source="manual")
+        return Response({"fact": FactSerializer(fact).data}, status=201)
+
+    def delete(self, request):
+        request.user.memory.all().delete()
+        return Response(status=204)
+
+
+class MemoryItemView(SecureAPIView):
+    def delete(self, request, pk):
+        get_object_or_404(MemoryFact, pk=pk, user=request.user).delete()
+        return Response(status=204)
+
+
+class ClearHistoryView(SecureAPIView):
+    def delete(self, request):
+        request.user.conversations.all().delete()
+        return Response(status=204)
+
+
+class ModelStatusView(SecureAPIView):
+    def get(self, request):
+        return Response({"name": settings.MODEL_NAME, "version": settings.MODEL_VERSION,
+                         "online": ai.model_online()})

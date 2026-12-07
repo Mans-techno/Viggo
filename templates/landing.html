@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <span class="eyebrow"><span class="dot"></span>{{ MODEL_NAME }} {{ MODEL_VERSION }} учится каждый день</span>
+        <h1>Учись с наставником, который тебя помнит</h1>
+        <p class="lead">Viggo объясняет любую тему по шагам, подстраивается под твой уровень и помнит, что ты уже прошёл. Программирование, математика, языки и не только.</p>
+        <div class="hero-cta">
+          {% if user.is_authenticated %}
+            <a class="btn btn-primary btn-lg" href="/app/">Продолжить учёбу</a>
+          {% else %}
+            <a class="btn btn-primary btn-lg" href="/register/">Начать бесплатно</a>
+            <a class="btn btn-ghost btn-lg" href="/login/">У меня есть аккаунт</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="hero-demo" aria-label="Пример диалога с Viggo">
+        <div class="demo-top"><img src="{% static 'img/logo-mark.png' %}" alt="" width="28" height="28"><strong>Viggo</strong><span class="dot"></span></div>
+        <div class="bubble user">Не понимаю, чем WHERE отличается от HAVING</div>
+        <div class="bubble ai"><strong>Шаг 1.</strong> WHERE фильтрует строки <em>до</em> группировки.<br><strong>Шаг 2.</strong> HAVING фильтрует уже готовые группы.<br>Хочешь, дам задачу, чтобы проверить?</div>
+        <div class="memory-chip"><span class="dot"></span>Запомнил: изучает SQL, тема — группировка</div>
+        <div class="bubble user">Давай задачу</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="subjects">
+    <div class="wrap">
+      <h2>Чему учит Viggo</h2>
+      <p class="section-lead">Начали с того, что знаем лучше всего, — с программирования и баз данных. Каждая новая версия модели осваивает новые предметы.</p>
+      <ul class="subjects">
+        <li class="subject strong"><span class="subject-icon" aria-hidden="true">{ }</span><h3>Программирование</h3><p>Python, алгоритмы, разбор ошибок в коде</p><span class="tag done">Активно</span></li>
+        <li class="subject strong"><span class="subject-icon" aria-hidden="true">⌗</span><h3>SQL и базы данных</h3><p>Первый навык модели: от SELECT до оконных функций</p><span class="tag done">Активно</span></li>
+        <li class="subject"><span class="subject-icon" aria-hidden="true">∑</span><h3>Математика</h3><p>Алгебра, геометрия, задачи с решением по шагам</p><span class="tag">Базовый уровень</span></li>
+        <li class="subject"><span class="subject-icon" aria-hidden="true">Aa</span><h3>Языки</h3><p>Английский и русский: грамматика и практика</p><span class="tag">Базовый уровень</span></li>
+        <li class="subject"><span class="subject-icon" aria-hidden="true">φ</span><h3>Физика и химия</h3><p>Объяснение законов на понятных примерах</p><span class="tag">Скоро</span></li>
+        <li class="subject"><span class="subject-icon" aria-hidden="true">?</span><h3>Своя тема</h3><p>Спроси о чём угодно, Viggo попробует помочь</p><span class="tag">Всегда</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>Как Viggo учит</h2>
+      <ol class="steps">
+        <li><span class="step-num">1</span><h3>Знакомится</h3><p>Ты указываешь уровень, цели и удобный стиль объяснений.</p></li>
+        <li><span class="step-num">2</span><h3>Объясняет по шагам</h3><p>Не вываливает ответ, а ведёт к нему и подсказывает.</p></li>
+        <li><span class="step-num">3</span><h3>Проверяет</h3><p>Даёт задачу, чтобы закрепить, и разбирает ошибки.</p></li>
+        <li><span class="step-num">4</span><h3>Запоминает</h3><p>В следующий раз продолжает с того места, где вы остановились.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="model">
+    <div class="wrap model">
+      <div>
+        <h2>Своя модель, которая растёт</h2>
+        <p class="section-lead">Viggo — не обёртка над чужим чат-ботом. Мы берём небольшую открытую модель и дообучаем её на проверенных учебных задачах. Каждая версия сравнивается с предыдущей на задачах, которых модель раньше не видела.</p>
+      </div>
+      <div class="card">
+        <div class="model-head"><p class="model-name">{{ MODEL_NAME }}</p><span class="badge"><span class="dot"></span>Учится</span></div>
+        <dl class="specs">
+          <div><dt>Версия</dt><dd>{{ MODEL_VERSION }}</dd></div>
+          <div><dt>Основа</dt><dd>Qwen3-4B</dd></div>
+          <div><dt>Метод</dt><dd>LoRA</dd></div>
+          <div><dt>Первый навык</dt><dd>SQL</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap">
+      <h2>Безопасность и приватность</h2>
+      <p class="section-lead">Твои диалоги — это твоя учёба. Мы относимся к ним серьёзно.</p>
+      <ul class="safety">
+        <li><h3>Пароли не хранятся</h3><p>Хранится только их надёжный хэш. Даже мы не знаем твой пароль.</p></li>
+        <li><h3>Защищённый вход</h3><p>Токены входа живут в защищённых cookie, недоступных скриптам. Защита от CSRF на каждом запросе.</p></li>
+        <li><h3>Только твоё</h3><p>Диалоги и память видишь только ты. Удалить всё можно в настройках в один клик.</p></li>
+        <li><h3>Защита от перебора</h3><p>Число попыток входа ограничено, а после смены пароля все другие устройства выходят из аккаунта.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="cta-final">
+    <div class="wrap">
+      <h2>Начни учиться сегодня</h2>
+      <p class="section-lead centered">Регистрация занимает полминуты.</p>
+      <a class="btn btn-primary btn-lg" href="{% if user.is_authenticated %}/app/{% else %}/register/{% endif %}">{% if user.is_authenticated %}Открыть Viggo{% else %}Создать аккаунт{% endif %}</a>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap footer-row">
+    <span>© 2026 Viggo</span>
+    <span><a href="/help/">Помощь</a> · <a href="https://t.me/Mansch1k">Telegram</a> · <a href="https://huggingface.co/Mansch1k">Hugging Face</a></span>
+  </div>
+</footer>
+{% endblock %}

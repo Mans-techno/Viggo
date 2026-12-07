@@ -1,0 +1,273 @@
+import json
+
+import pytest
+from django.test import Client
+
+pytestmark = pytest.mark.django_db
+
+PASSWORD = "Strong-pass-2026"
+
+
+def client():
+    c = Client(enforce_csrf_checks=True)
+    c.get("/api/auth/csrf/")
+    return c
+
+
+def post(c, url, data=None, method="post"):
+    return getattr(c, method)(url, data=json.dumps(data or {}), content_type="application/json",
+                              HTTP_X_CSRFTOKEN=c.cookies["csrftoken"].value)
+
+
+def register(c, email="amir@example.com", name="Амир"):
+    return post(c, "/api/auth/register/", {"name": name, "email": email, "password": PASSWORD})
+
+
+# ---------- Регистрация и вход ----------
+def test_register_sets_httponly_jwt_cookies():
+    c = client()
+    r = register(c)
+    assert r.status_code == 201
+    assert c.cookies["viggo_access"]["httponly"] and c.cookies["viggo_refresh"]["httponly"]
+    assert c.cookies["viggo_access"]["samesite"] == "Lax"
+    assert c.get("/api/auth/me/").json()["user"]["email"] == "amir@example.com"
+
+
+def test_csrf_required():
+    c = client()
+    r = c.post("/api/auth/register/", data=json.dumps({"name": "A", "email": "a@a.com", "password": PASSWORD}),
+               content_type="application/json")  # без заголовка X-CSRFToken
+    assert r.status_code == 403
+
+
+def test_csrf_required_for_logged_in_actions():
+    c = client(); register(c)
+    r = c.post("/api/conversations/", data="{}", content_type="application/json")
+    assert r.status_code == 403
+
+
+def test_weak_password_and_duplicate_email():
+    c = client()
+    r = post(c, "/api/auth/register/", {"name": "Амир", "email": "x@example.com", "password": "12345678"})
+    assert r.status_code == 400 and "password" in r.json()["fields"]
+    register(c, "dup@example.com")
+    c2 = client()
+    r = register(c2, "DUP@example.com")
+    assert r.status_code == 400 and "email" in r.json()["fields"]
+
+
+def test_login_generic_error_and_success():
+    c = client(); register(c, "l@example.com")
+    c2 = client()
+    bad = post(c2, "/api/auth/login/", {"email": "l@example.com", "password": "wrong-pass-1"})
+    nouser = post(c2, "/api/auth/login/", {"email": "nobody@example.com", "password": "wrong-pass-1"})
+    assert bad.status_code == nouser.status_code == 401
+    assert bad.json()["error"] == nouser.json()["error"]
+    ok = post(c2, "/api/auth/login/", {"email": "L@example.com", "password": PASSWORD})
+    assert ok.status_code == 200 and "viggo_access" in ok.cookies
+
+
+def test_login_throttled():
+    c = client()
+    codes = [post(c, "/api/auth/login/", {"email": "t@example.com", "password": "x-x-x-x-x"}).status_code for _ in range(12)]
+    assert 429 in codes
+
+
+# ---------- JWT: обновление, ротация, выход ----------
+def test_expired_access_is_refreshed_by_middleware():
+    c = client(); register(c)
+    old_refresh = c.cookies["viggo_refresh"].value
+    del c.cookies["viggo_access"]  # как будто access истёк
+    r = c.get("/api/auth/me/")
+    assert r.status_code == 200
+    assert c.cookies["viggo_refresh"].value != old_refresh  # выдали новый refresh
+
+
+def test_refresh_rotation_blacklists_old_token():
+    c = client(); register(c)
+    old = c.cookies["viggo_refresh"].value
+    assert post(c, "/api/auth/refresh/").status_code == 200
+    thief = client(); thief.cookies["viggo_refresh"] = old
+    assert post(thief, "/api/auth/refresh/").status_code == 401
+
+
+def test_logout_revokes_refresh():
+    c = client(); register(c)
+    refresh = c.cookies["viggo_refresh"].value
+    assert post(c, "/api/auth/logout/").status_code == 200
+    other = client(); other.cookies["viggo_refresh"] = refresh
+    assert post(other, "/api/auth/refresh/").status_code == 401
+    assert c.get("/api/auth/me/").status_code == 401
+
+
+def test_password_change_logs_out_other_devices():
+    phone = client(); register(phone, "p@example.com")
+    laptop = client()
+    post(laptop, "/api/auth/login/", {"email": "p@example.com", "password": PASSWORD})
+    laptop_refresh = laptop.cookies["viggo_refresh"].value
+    r = post(phone, "/api/auth/password/", {"current_password": PASSWORD, "new_password": "Another-pass-77"})
+    assert r.status_code == 200
+    del laptop.cookies["viggo_access"]
+    laptop.cookies["viggo_refresh"] = laptop_refresh
+    assert laptop.get("/api/auth/me/").status_code == 401
+    assert phone.get("/api/auth/me/").status_code == 200
+
+
+# ---------- Страницы ----------
+def test_private_pages_redirect_and_public_pages_work():
+    c = Client()
+    r = c.get("/app/")
+    assert r.status_code == 302 and r["Location"].startswith("/login/?next=")
+    for url in ("/", "/login/", "/register/", "/help/"):
+        assert c.get(url).status_code == 200
+    assert c.get("/nope/").status_code == 404
+
+
+def test_logged_in_user_sees_app_and_skips_login():
+    c = client(); register(c)
+    assert c.get("/app/").status_code == 200
+    assert c.get("/settings/").status_code == 200
+    assert c.get("/login/").status_code == 302
+
+
+def test_security_headers():
+    r = Client().get("/")
+    assert "default-src 'self'" in r["Content-Security-Policy"]
+    assert r["X-Frame-Options"] == "DENY"
+    assert r["X-Content-Type-Options"] == "nosniff"
+    assert "X-Request-ID" in r
+
+
+# ---------- Диалоги, память, изоляция ----------
+def test_chat_demo_mode_and_auto_memory():
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    r = post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Привет! Меня зовут Амир, я изучаю Python"})
+    d = r.json()
+    assert r.status_code == 201 and d["demo"] is True
+    assert "Имя: Амир" in d["learned"] and any("Python" in f for f in d["learned"])
+    assert d["conversation"]["title"].startswith("Привет")
+    msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    # Имя заменяется, а не дублируется
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Вообще меня зовут Амирхон"})
+    facts = [f["text"] for f in c.get("/api/memory/").json()["facts"]]
+    assert facts.count("Имя: Амирхон") == 1 and "Имя: Амир" not in facts
+
+
+def test_users_cannot_see_each_others_data():
+    a = client(); register(a, "a@example.com")
+    b = client(); register(b, "b@example.com")
+    conv = post(a, "/api/conversations/").json()["conversation"]
+    post(a, f"/api/conversations/{conv['id']}/messages/", {"content": "секрет"})
+    fact = post(a, "/api/memory/", {"text": "Любит алгебру"}).json()["fact"]
+    assert b.get(f"/api/conversations/{conv['id']}/messages/").status_code == 404
+    assert post(b, f"/api/conversations/{conv['id']}/", method="delete").status_code == 404
+    assert post(b, f"/api/memory/{fact['id']}/", method="delete").status_code == 404
+    assert b.get("/api/conversations/").json()["conversations"] == []
+    assert b.get("/api/memory/").json()["facts"] == []
+
+
+def test_message_validation_and_auth():
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "   "}).status_code == 400
+    assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "x" * 4001}).status_code == 400
+    assert Client().get("/api/conversations/").status_code == 401
+
+
+def test_settings_update_and_delete_account():
+    c = client(); register(c, "s@example.com")
+    r = post(c, "/api/auth/me/", {"level": "advanced", "goals": "Сдать SQL", "email": "hack@example.com"}, method="patch")
+    u = r.json()["user"]
+    assert u["level"] == "advanced" and u["goals"] == "Сдать SQL" and u["email"] == "s@example.com"
+    assert post(c, "/api/auth/me/", {"level": "god"}, method="patch").status_code == 400
+    assert post(c, "/api/auth/delete/", {"password": "wrong"}).status_code == 400
+    assert post(c, "/api/auth/delete/", {"password": PASSWORD}).status_code == 200
+    assert c.get("/api/auth/me/").status_code == 401
+
+
+# ---------- Модель: провайдеры, демо, статус ----------
+class FakeResp:
+    def __init__(self, status=200, data=None):
+        self.status_code, self._data = status, data or {}
+        self.ok = status < 400
+
+    def json(self):
+        return self._data
+
+    def raise_for_status(self):
+        if not self.ok:
+            import requests
+            raise requests.HTTPError(str(self.status_code))
+
+
+def test_demo_replies_are_not_sent_to_model(settings, monkeypatch):
+    from learning import ai
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Первый вопрос"})  # модели нет → демо
+    msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
+    assert msgs[1]["is_demo"] is True
+
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "test-model"
+    sent = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        sent["url"], sent["messages"] = url, json["messages"]
+        return FakeResp(200, {"choices": [{"message": {"content": "<think>скрыто</think>Ответ модели"}}]})
+
+    monkeypatch.setattr(ai.requests, "post", fake_post)
+    d = post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Второй вопрос"}).json()
+    assert d["demo"] is False and d["assistant_message"]["content"] == "Ответ модели"
+    assert sent["url"] == "https://api.example.com/v1/chat/completions"
+    contents = [m["content"] for m in sent["messages"][1:]]
+    assert contents == ["Первый вопрос", "Второй вопрос"]  # демо-ответа в контексте нет
+
+
+def test_fallback_provider_used_when_primary_fails(settings, monkeypatch):
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://primary.example.com", "viggo"
+    settings.FALLBACK_API_URL, settings.FALLBACK_MODEL_ID = "https://fallback.example.com/v1", "open-model"
+    calls = []
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        calls.append(url)
+        if "primary" in url:
+            return FakeResp(503)
+        return FakeResp(200, {"choices": [{"message": {"content": "Запасной ответ"}}]})
+
+    monkeypatch.setattr(ai.requests, "post", fake_post)
+    text, model = ai.ask_model("system", [{"role": "user", "content": "привет"}])
+    assert text == "Запасной ответ" and model == "open-model"
+    assert calls == ["https://primary.example.com/v1/chat/completions",
+                     "https://fallback.example.com/v1/chat/completions"]
+
+
+def test_model_status_is_cached(settings, monkeypatch):
+    from django.core.cache import cache
+    from learning import ai
+    cache.clear()
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "m"
+    hits = []
+    monkeypatch.setattr(ai.requests, "get", lambda url, **kw: hits.append(url) or FakeResp(200))
+    assert ai.model_online() is True and ai.model_online() is True
+    assert hits == ["https://api.example.com/v1/models"]  # второй раз из кэша
+    cache.clear()
+
+
+def test_manual_facts_survive_memory_overflow(monkeypatch):
+    from learning import ai
+    monkeypatch.setattr(ai, "MAX_FACTS", 2)
+    c = client(); register(c)
+    post(c, "/api/memory/", {"text": "Ручной факт"})
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "я изучаю Python"})
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "мне сложно циклы"})
+    facts = [f["text"] for f in c.get("/api/memory/").json()["facts"]]
+    assert "Ручной факт" in facts and len(facts) == 2
+
+
+def test_robots_txt():
+    r = Client().get("/robots.txt")
+    assert r.status_code == 200 and "Disallow: /api/" in r.content.decode()

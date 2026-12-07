@@ -1,0 +1,43 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Viggo — ИИ-наставник для учёбы{% endblock %}</title>
+<meta name="description" content="Viggo — ИИ-наставник, который объясняет по шагам, подстраивается под твой уровень и помнит, что ты уже прошёл.">
+<meta name="theme-color" content="#0A0A0B">
+<link rel="icon" href="{% static 'img/favicon.png' %}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/main.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block nav %}
+<header class="nav">
+  <div class="wrap nav-row">
+    <a class="brand" href="/"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
+    <nav class="nav-links" aria-label="Разделы">
+      <a href="/#subjects">Предметы</a>
+      <a href="/#model">Модель</a>
+      <a href="/#safety">Безопасность</a>
+      <a href="/help/">Помощь</a>
+    </nav>
+    <div class="nav-actions">
+      {% if user.is_authenticated %}
+        <a class="btn btn-primary" href="/app/">Открыть Viggo</a>
+      {% else %}
+        <a class="btn btn-ghost hide-sm" href="/login/">Войти</a>
+        <a class="btn btn-primary" href="/register/">Начать</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+{% endblock %}
+{% block content %}{% endblock %}
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script src="{% static 'js/api.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

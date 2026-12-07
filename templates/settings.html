@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Настройки · Viggo{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="wrap narrow">
+    <a class="back" href="/app/">← К диалогам</a>
+    <h1 class="h1">Настройки</h1>
+
+    <nav class="tabs" role="tablist" aria-label="Разделы настроек">
+      <button role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="true" type="button">Профиль</button>
+      <button role="tab" id="tab-security" aria-controls="panel-security" aria-selected="false" tabindex="-1" type="button">Безопасность</button>
+      <button role="tab" id="tab-data" aria-controls="panel-data" aria-selected="false" tabindex="-1" type="button">Данные</button>
+    </nav>
+
+    <section class="panel" role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
+      <form id="profile-form" class="card form-grid" novalidate>
+        <div class="field">
+          <label for="s-name">Имя</label>
+          <input id="s-name" name="name" type="text" maxlength="60" required>
+          <p class="field-error" id="err-s-name"></p>
+        </div>
+        <div class="field">
+          <label for="s-email">Email</label>
+          <input id="s-email" type="email" disabled>
+        </div>
+        <div class="field">
+          <label for="s-level">Твой уровень</label>
+          <select id="s-level" name="level">
+            <option value="beginner">Начинающий</option>
+            <option value="intermediate">Средний</option>
+            <option value="advanced">Продвинутый</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="s-style">Как объяснять</label>
+          <select id="s-style" name="answer_style">
+            <option value="steps">По шагам</option>
+            <option value="short">Кратко</option>
+            <option value="detailed">Подробно с примерами</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="s-lang">Язык ответов</label>
+          <select id="s-lang" name="language">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+            <option value="tg">Тоҷикӣ</option>
+          </select>
+        </div>
+        <div class="field span-2">
+          <label for="s-goals">Что хочешь выучить</label>
+          <textarea id="s-goals" name="goals" rows="3" maxlength="300" placeholder="Например: сдать экзамен по SQL, выучить Python для работы"></textarea>
+          <p class="hint">Viggo учитывает это в каждом ответе.</p>
+        </div>
+        <label class="switch span-2">
+          <input type="checkbox" id="s-auto" name="auto_memory">
+          <span><strong>Автоматическая память</strong><br><span class="muted small">Viggo сам запоминает важное из диалогов: имя, что ты изучаешь, что даётся трудно.</span></span>
+        </label>
+        <div class="span-2 row end"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+      </form>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-security" aria-labelledby="tab-security" hidden>
+      <form id="password-form" class="card stack" novalidate>
+        <h2 class="h3">Сменить пароль</h2>
+        <div class="field">
+          <label for="p-current">Текущий пароль</label>
+          <input id="p-current" name="current_password" type="password" autocomplete="current-password" required>
+          <p class="field-error" id="err-p-current"></p>
+        </div>
+        <div class="field">
+          <label for="p-new">Новый пароль</label>
+          <input id="p-new" name="new_password" type="password" autocomplete="new-password" required minlength="8">
+          <p class="field-error" id="err-p-new"></p>
+        </div>
+        <p class="hint">После смены пароля все другие устройства выйдут из аккаунта.</p>
+        <div class="row end"><button class="btn btn-primary" type="submit">Сменить пароль</button></div>
+      </form>
+      <div class="card stack">
+        <h2 class="h3">Выйти из аккаунта</h2>
+        <p class="muted">Завершит вход на этом устройстве.</p>
+        <div class="row end"><button class="btn btn-ghost" type="button" id="logout-btn">Выйти</button></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-data" aria-labelledby="tab-data" hidden>
+      <div class="card stack">
+        <h2 class="h3">Память Viggo</h2>
+        <p class="muted">Удалит все факты, которые Viggo запомнил о тебе. Диалоги останутся.</p>
+        <div class="row end"><button class="btn btn-ghost" type="button" id="clear-memory">Очистить память</button></div>
+      </div>
+      <div class="card stack">
+        <h2 class="h3">История диалогов</h2>
+        <p class="muted">Удалит все диалоги. Память и настройки останутся.</p>
+        <div class="row end"><button class="btn btn-ghost" type="button" id="clear-history">Удалить все диалоги</button></div>
+      </div>
+      <form class="card stack danger-zone" id="delete-form" novalidate>
+        <h2 class="h3">Удалить аккаунт</h2>
+        <p class="muted">Аккаунт, диалоги и память будут удалены навсегда. Отменить это нельзя.</p>
+        <div class="field">
+          <label for="d-pass">Введи пароль, чтобы подтвердить</label>
+          <input id="d-pass" name="password" type="password" autocomplete="current-password" required>
+          <p class="field-error" id="err-d-pass"></p>
+        </div>
+        <div class="row end"><button class="btn btn-danger" type="submit">Удалить аккаунт навсегда</button></div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<dialog class="dlg" id="confirm-dlg" aria-labelledby="confirm-title">
+  <div class="dlg-body">
+    <h2 class="h3" id="confirm-title">Точно?</h2>
+    <p class="muted" id="confirm-text"></p>
+    <div class="row end"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-danger" type="button" id="confirm-ok">Да, удалить</button></div>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/settings.js' %}"></script>{% endblock %}

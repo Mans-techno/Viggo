@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("conversations/", views.ConversationListView.as_view()),
+    path("conversations/<int:pk>/", views.ConversationDetailView.as_view()),
+    path("conversations/<int:pk>/messages/", views.MessagesView.as_view()),
+    path("history/", views.ClearHistoryView.as_view()),
+    path("memory/", views.MemoryView.as_view()),
+    path("memory/<int:pk>/", views.MemoryItemView.as_view()),
+    path("model/", views.ModelStatusView.as_view()),
+]

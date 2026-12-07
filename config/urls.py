@@ -1,0 +1,21 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+
+from pages import views as pages
+
+urlpatterns = [
+    path(settings.ADMIN_PATH, admin.site.urls),
+    path("api/auth/", include("accounts.urls")),
+    path("api/", include("learning.urls")),
+    path("", pages.landing, name="landing"),
+    path("login/", pages.login, name="login"),
+    path("register/", pages.register, name="register"),
+    path("app/", pages.app, name="app"),
+    path("settings/", pages.settings_page, name="settings"),
+    path("help/", pages.help_page, name="help"),
+    path("robots.txt", pages.robots_txt),
+]
+
+handler404 = "pages.views.not_found"
+handler500 = "pages.views.server_error"

@@ -1,0 +1,21 @@
+[project]
+name = "viggo"
+version = "0.2.0"
+requires-python = ">=3.12"
+# Vercel ставит зависимости отсюда (requirements.txt оставлен для обычного сервера)
+dependencies = [
+    "Django>=5.2,<7",
+    "djangorestframework>=3.15",
+    "djangorestframework-simplejwt>=5.3",
+    "whitenoise>=6.6",
+    "dj-database-url>=2.1",
+    "psycopg[binary]>=3.1",
+    "requests>=2.31",
+    "redis>=5.0",
+]
+
+[tool.vercel]
+entrypoint = "config.wsgi:application"
+
+[tool.vercel.scripts]
+build = "python build_vercel.py"

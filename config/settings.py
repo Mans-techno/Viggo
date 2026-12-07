@@ -1,0 +1,216 @@
+"""Настройки Viggo. Все секреты и адреса берутся из переменных окружения (см. .env.example)."""
+import os
+from datetime import timedelta
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Локально читаем переменные из файла .env (на сервере они задаются в панели хостинга)
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
+
+def env_bool(name, default=False):
+    v = os.environ.get(name)
+    return default if v is None else v.strip().lower() in ("1", "true", "yes", "on")
+
+
+def env_list(name, default=""):
+    return [x.strip() for x in os.environ.get(name, default).split(",") if x.strip()]
+
+
+DEBUG = env_bool("DEBUG", False)
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if DEBUG or os.environ.get("DJANGO_TESTING"):
+        SECRET_KEY = "dev-insecure-key-only-for-local-use"
+    else:
+        raise ImproperlyConfigured("Задай SECRET_KEY в переменных окружения.")
+
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+if ON_VERCEL:
+    ALLOWED_HOSTS += [".vercel.app"]
+    CSRF_TRUSTED_ORIGINS += ["https://*.vercel.app"]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "accounts",
+    "learning",
+    "pages",
+]
+
+MIDDLEWARE = [
+    "accounts.middleware.RequestIDMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "accounts.middleware.SecurityHeadersMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.middleware.JWTCookieMiddleware",
+    "accounts.middleware.LoginRequiredPagesMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "pages.context.site",
+            ],
+        },
+    },
+]
+WSGI_APPLICATION = "config.wsgi.application"
+
+# На Vercel база берётся из DATABASE_URL (Neon/Postgres). Без неё — временная SQLite в /tmp:
+# сайт работает, но данные стираются при перезапуске функции. Только для первого показа!
+_default_db = "sqlite:////tmp/viggo.sqlite3" if ON_VERCEL else f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+TEMP_DATABASE = ON_VERCEL and not (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"))
+DATABASES = {
+    "default": dj_database_url.parse(
+        os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or _default_db,
+        conn_max_age=0 if ON_VERCEL else 60, conn_health_checks=True,
+    )
+}
+
+AUTH_USER_MODEL = "accounts.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "ru"
+TIME_ZONE = "Asia/Dushanbe"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        if not DEBUG and not os.environ.get("DJANGO_TESTING")
+        else "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
+
+# Кэш нужен для ограничения частоты запросов. На нескольких серверах замени на Redis.
+# Лимиты запросов и кэш. С REDIS_URL (Upstash/свой сервер) лимиты общие для всех копий сервера;
+# без него у каждой копии свой счётчик в памяти — на Vercel это слабая защита.
+REDIS_URL = os.environ.get("REDIS_URL", "")
+CACHES = {"default": (
+    {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}
+    if REDIS_URL else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+)}
+
+# ---------- API и JWT ----------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.CookieJWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "240/min",
+        "auth": os.environ.get("THROTTLE_AUTH", "10/min"),
+        "chat": os.environ.get("THROTTLE_CHAT", "20/min"),
+    },
+    "EXCEPTION_HANDLER": "accounts.exceptions.api_exception_handler",
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("ACCESS_TTL_MIN", "15"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("REFRESH_TTL_DAYS", "30"))),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": os.environ.get("JWT_SIGNING_KEY") or SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+# Имена и параметры cookie с токенами: httpOnly, JavaScript их не видит
+JWT_COOKIE_ACCESS = "viggo_access"
+JWT_COOKIE_REFRESH = "viggo_refresh"
+JWT_COOKIE_SECURE = env_bool("COOKIE_SECURE", not DEBUG)
+JWT_COOKIE_SAMESITE = "Lax"
+
+# Страницы, куда пускают только после входа
+ADMIN_PATH = os.environ.get("ADMIN_PATH", "control-panel/")  # админка не на очевидном /admin/
+LOGIN_URL = "/login/"
+LOGIN_REQUIRED_PREFIXES = ("/app/", "/settings/")
+
+# ---------- Безопасность ----------
+CSRF_COOKIE_NAME = "csrftoken"
+CSRF_COOKIE_HTTPONLY = False  # JavaScript читает его и отправляет в заголовке X-CSRFToken
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = JWT_COOKIE_SECURE
+SESSION_COOKIE_SECURE = JWT_COOKIE_SECURE
+SESSION_COOKIE_HTTPONLY = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+if not DEBUG and not os.environ.get("DJANGO_TESTING"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+# ---------- Модель ----------
+MODEL_API_URL = os.environ.get("MODEL_API_URL", "").rstrip("/")
+MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "")
+MODEL_NAME = os.environ.get("MODEL_NAME", "Viggo")  # имя для интерфейса
+MODEL_VERSION = os.environ.get("MODEL_VERSION", "v0.1")
+MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME)  # id модели у провайдера, напр. llama-3.3-70b-versatile
+# Запасной провайдер: отвечает, если основной недоступен
+FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").rstrip("/")
+FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "")
+FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "")
+MODEL_TIMEOUT = int(os.environ.get("MODEL_TIMEOUT", "55"))
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
+    "loggers": {"django.request": {"level": "WARNING"}},
+}

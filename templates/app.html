@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Viggo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
+{% block nav %}{% endblock %}
+{% block body_class %}app-body{% endblock %}
+{% block content %}
+<div class="app" data-user-name="{{ user.name }}">
+  <aside class="sidebar" id="sidebar" aria-label="Диалоги">
+    <div class="side-top">
+      <a class="brand" href="/"><img src="{% static 'img/logo-mark.png' %}" alt="" width="32" height="32">Viggo</a>
+      <button class="icon-btn only-mobile" id="close-side" type="button" aria-label="Закрыть меню">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <button class="btn btn-primary btn-block" id="new-chat" type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Новый диалог
+    </button>
+    <label class="search" for="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="search" type="search" placeholder="Поиск по диалогам" autocomplete="off">
+    </label>
+    <ul class="chat-list" id="chat-list" aria-label="Список диалогов"></ul>
+    <div class="side-bottom">
+      <button class="side-link" id="open-memory" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.4 1.4 4.4 3 5.5V18h6v-3.5c1.6-1.1 3-3.1 3-5.5a6 6 0 0 0-6-6zM9 21h6"/></svg>
+        Память <span class="count" id="mem-count">0</span>
+      </button>
+      <a class="side-link" href="/settings/">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Настройки
+      </a>
+      <a class="side-link" href="/help/">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>
+        Помощь
+      </a>
+      <div class="me">
+        <span class="avatar" aria-hidden="true">{{ user.name|slice:":1"|upper }}</span>
+        <span class="me-text"><strong>{{ user.name }}</strong><span class="muted small">{{ user.email }}</span></span>
+        <button class="icon-btn" id="logout" type="button" aria-label="Выйти">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="open-side" type="button" aria-label="Открыть меню">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="title">
+        <strong id="chat-title">Новый диалог</strong>
+        <span class="status"><span class="dot off" id="status-dot"></span><span id="status-text">{{ MODEL_NAME }} {{ MODEL_VERSION }}</span></span>
+      </div>
+      <button class="icon-btn" id="rename" type="button" aria-label="Переименовать диалог" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg>
+      </button>
+    </header>
+
+    <div class="messages" id="messages">
+      <div class="thread" id="thread" aria-live="polite"></div>
+    </div>
+
+    <div class="composer">
+      <form id="form" class="composer-box">
+        <label for="input" class="sr-only">Сообщение для Viggo</label>
+        <textarea id="input" rows="1" placeholder="Спроси о любой теме…" maxlength="4000" autocomplete="off"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Отправить" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+      <p class="composer-hint">Viggo учится и может ошибаться. <span class="hide-sm">Enter — отправить, Shift+Enter — новая строка.</span></p>
+    </div>
+  </main>
+</div>
+
+<dialog class="dlg" id="memory-dlg" aria-labelledby="mem-title">
+  <div class="dlg-body">
+    <div class="dlg-head"><h2 class="h3" id="mem-title">Что Viggo помнит о тебе</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="muted small">Viggo учитывает это в каждом диалоге. Факты хранятся в твоём аккаунте, их видишь только ты.</p>
+    <ul class="facts" id="facts"></ul>
+    <form class="row" id="fact-form">
+      <label for="fact-input" class="sr-only">Новый факт</label>
+      <input type="text" id="fact-input" placeholder="Например: готовлюсь к экзамену по алгебре" maxlength="200">
+      <button class="btn btn-ghost" type="submit">Добавить</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="rename-dlg" aria-labelledby="rename-title">
+  <form class="dlg-body" id="rename-form">
+    <h2 class="h3" id="rename-title">Название диалога</h2>
+    <label for="rename-input" class="sr-only">Название</label>
+    <input type="text" id="rename-input" maxlength="80" required>
+    <div class="row end"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-primary" type="submit">Сохранить</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="delete-dlg" aria-labelledby="del-title">
+  <div class="dlg-body">
+    <h2 class="h3" id="del-title">Удалить диалог?</h2>
+    <p class="muted" id="del-text">Его нельзя будет вернуть.</p>
+    <div class="row end"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-danger" type="button" id="del-confirm">Удалить</button></div>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/app.js' %}"></script>{% endblock %}
