@@ -127,7 +127,6 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
 
-# Кэш нужен для ограничения частоты запросов. На нескольких серверах замени на Redis.
 # Лимиты запросов и кэш. С REDIS_URL (Upstash/свой сервер) лимиты общие для всех копий сервера;
 # без него у каждой копии свой счётчик в памяти — на Vercel это слабая защита.
 REDIS_URL = os.environ.get("REDIS_URL", "")
