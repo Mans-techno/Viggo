@@ -94,9 +94,12 @@ class JWTCookieMiddleware:
         refresh = request.COOKIES.get(settings.JWT_COOKIE_REFRESH)
         user = self._user_from(access) if access else None
 
-        # Эндпоинты входа/выхода/refresh управляют cookie сами
-        skip_refresh = request.path in SELF_MANAGED
-        if user is None and refresh and not skip_refresh:
+        # Обновляем токены только при открытии страницы. Если обновлять и в API, несколько
+        # параллельных запросов обновляют один и тот же refresh: первый успевает, остальные
+        # получают «токен в чёрном списке» и стирают свежие cookie — человека выкидывает на вход.
+        # Для API это делает api.js: один запрос /api/auth/refresh/ и повтор.
+        is_page = request.method == "GET" and not request.path.startswith(("/api/", "/static/"))
+        if user is None and refresh and is_page and request.path not in SELF_MANAGED:
             new_pair = rotate(refresh)
             if new_pair:
                 request.viggo_access = new_pair[0]

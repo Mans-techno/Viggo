@@ -20,6 +20,7 @@ urlpatterns = [
     path("robots.txt", pages.robots_txt),
     path("ui/", pages.ui_kit),
     path("offline/", pages.offline),
+    path("healthz", pages.healthz),
     path("manifest.webmanifest", pages.manifest),
     path("sw.js", pages.service_worker),
     path(".well-known/assetlinks.json", pages.assetlinks),

@@ -107,6 +107,32 @@ def model_online():
     return online
 
 
+def _error_detail(e):
+    """Код ответа и короткое сообщение провайдера (например «invalid_api_key»)."""
+    resp = getattr(e, "response", None)
+    if resp is None:
+        return ""
+    try:
+        err = resp.json().get("error", {})
+        msg = err.get("code") or err.get("message", "") if isinstance(err, dict) else str(err)
+    except ValueError:
+        msg = ""
+    return f"HTTP {resp.status_code} {str(msg)[:120]}".strip()
+
+
+def status():
+    """Для /healthz: настроен ли провайдер и что он отвечает (без ключей)."""
+    out = []
+    for p in providers():
+        try:
+            r = requests.get(p["base"] + "/models", headers=_headers(p), timeout=5)
+            code = r.status_code
+        except requests.RequestException as e:
+            code = type(e).__name__
+        out.append({"name": p["name"], "host": p["base"].split("/")[2], "model": p["model"], "http": code})
+    return out
+
+
 def clean_reply(text):
     """Убирает скрытые рассуждения (<think>…</think>), которые выдают некоторые модели."""
     return THINK_RE.sub("", text or "").strip()
@@ -126,8 +152,8 @@ def ask_model(system_prompt, history):
                 cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
                 return text, p["model"]
         except (requests.RequestException, KeyError, IndexError, ValueError, TypeError) as e:
-            # В лог не попадают ключи и текст сообщений — только провайдер и тип ошибки
-            log.warning("Провайдер %s не ответил: %s", p["name"], type(e).__name__)
+            # В лог не попадают ключи и текст сообщений — только провайдер, код и причина от провайдера
+            log.warning("Провайдер %s не ответил: %s %s", p["name"], type(e).__name__, _error_detail(e))
     if is_configured():
         cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
     return None, ""

@@ -139,3 +139,22 @@ def latest_release():
 @ensure_csrf_cookie
 def download(request):
     return render(request, "v2/download.html", {"release": latest_release()})
+
+
+@require_GET
+def healthz(request):
+    """Проверка работы сервиса: база и модель. Без ключей и личных данных; кэш на минуту."""
+    from django.db import connection
+    from learning import ai
+
+    data = cache.get("viggo:healthz")
+    if data is None:
+        try:
+            with connection.cursor() as cur:
+                cur.execute("SELECT 1")
+            db = True
+        except Exception:  # noqa: BLE001 — здесь важен только факт «работает/нет»
+            db = False
+        data = {"db": db, "db_engine": connection.vendor, "model": ai.status()}
+        cache.set("viggo:healthz", data, 60)
+    return JsonResponse(data)

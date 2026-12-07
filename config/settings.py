@@ -131,10 +131,14 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
 # Лимиты запросов и кэш. С REDIS_URL (Upstash/свой сервер) лимиты общие для всех копий сервера;
 # без него у каждой копии свой счётчик в памяти — на Vercel это слабая защита.
 REDIS_URL = os.environ.get("REDIS_URL", "")
-CACHES = {"default": (
-    {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}
-    if REDIS_URL else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
-)}
+# Без Redis, но с Postgres — кэш в таблице базы: лимиты всё равно общие для всех копий сервера.
+_HAS_DB = bool(os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"))
+if REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+elif _HAS_DB and not os.environ.get("DJANGO_TESTING"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "viggo_cache"}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 # ---------- API и JWT ----------
 REST_FRAMEWORK = {
@@ -157,7 +161,7 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("ACCESS_TTL_MIN", "15"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("REFRESH_TTL_DAYS", "30"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("REFRESH_TTL_DAYS", "90"))),  # в приложении входят редко
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
@@ -195,15 +199,15 @@ if not DEBUG and not os.environ.get("DJANGO_TESTING"):
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 # ---------- Модель ----------
-MODEL_API_URL = os.environ.get("MODEL_API_URL", "").rstrip("/")
-MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "")
+MODEL_API_URL = os.environ.get("MODEL_API_URL", "").strip().rstrip("/")
+MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "").strip()  # лишний пробел при вставке ломает ключ
 MODEL_NAME = os.environ.get("MODEL_NAME", "Viggo")  # имя для интерфейса
 MODEL_VERSION = os.environ.get("MODEL_VERSION", "v0.1")
-MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME)  # id модели у провайдера, напр. llama-3.3-70b-versatile
+MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME).strip()  # id модели у провайдера, напр. llama-3.3-70b-versatile
 # Запасной провайдер: отвечает, если основной недоступен
-FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").rstrip("/")
-FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "")
-FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "")
+FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").strip().rstrip("/")
+FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "").strip()
+FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "").strip()
 MODEL_TIMEOUT = int(os.environ.get("MODEL_TIMEOUT", "55"))
 
 # ---------- Приложения ----------

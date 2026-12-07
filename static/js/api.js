@@ -83,6 +83,6 @@
     patch: function (u, b) { return request('PATCH', u, b); },
     del: function (u) { return request('DELETE', u); },
     toast: toast, showFieldErrors: showFieldErrors, closeOnBackdrop: closeOnBackdrop,
-    logout: function () { return request('POST', '/api/auth/logout/').then(function () { location.href = '/'; }); }
+    logout: function () { return request('POST', '/api/auth/logout/').then(function () { location.href = '/login/'; }); }
   };
 })();

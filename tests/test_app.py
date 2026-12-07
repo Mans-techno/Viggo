@@ -74,13 +74,40 @@ def test_login_throttled():
 
 
 # ---------- JWT: обновление, ротация, выход ----------
-def test_expired_access_is_refreshed_by_middleware():
+def test_expired_access_is_refreshed_on_page_open():
     c = client(); register(c)
     old_refresh = c.cookies["viggo_refresh"].value
     del c.cookies["viggo_access"]  # как будто access истёк
-    r = c.get("/api/auth/me/")
-    assert r.status_code == 200
+    assert c.get("/app/").status_code == 200  # страница открылась без повторного входа
     assert c.cookies["viggo_refresh"].value != old_refresh  # выдали новый refresh
+    assert c.get("/api/auth/me/").status_code == 200
+
+
+def test_parallel_api_calls_with_expired_access_do_not_log_out():
+    """API не обновляет токены сам: параллельные запросы не стирают cookie друг другу."""
+    c = client(); register(c)
+    del c.cookies["viggo_access"]
+    refresh = c.cookies["viggo_refresh"].value
+    for url in ("/api/conversations/", "/api/memory/", "/api/model/"):
+        r = c.get(url)
+        assert r.status_code == 401
+        assert "viggo_refresh" not in r.cookies or r.cookies["viggo_refresh"].value  # cookie не стёрта
+    assert c.cookies["viggo_refresh"].value == refresh
+    assert post(c, "/api/auth/refresh/").status_code == 200  # то, что делает api.js
+    assert c.get("/api/memory/").status_code == 200
+
+
+def test_healthz_reports_without_secrets(settings, monkeypatch):
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_ID, settings.MODEL_API_KEY = "https://api.example.com/v1", "m", "secret-key"
+    monkeypatch.setattr(ai.requests, "get", lambda url, **kw: FakeResp(401))
+    from django.core.cache import cache
+    cache.delete("viggo:healthz")
+    r = Client().get("/healthz")
+    body = r.content.decode()
+    assert r.json()["db"] is True and r.json()["model"][0]["http"] == 401
+    assert "secret-key" not in body
+    cache.delete("viggo:healthz")
 
 
 def test_refresh_rotation_blacklists_old_token():
