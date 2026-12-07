@@ -1,0 +1,173 @@
+/* Безопасный Markdown для ответов Viggo.
+   Строит DOM напрямую (никакого innerHTML из текста модели), поэтому HTML в ответе
+   показывается как текст. Поддержано: заголовки, списки, таблицы, цитаты, код с подсветкой,
+   формулы ($…$ и $$…$$), ссылки, жирный и курсив. Подсветка и формулы грузятся только когда нужны. */
+(function () {
+  'use strict';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // ---------- Строчные элементы ----------
+  var INLINE = /(`[^`\n]+`)|(\$[^$\n]+?\$)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))/g;
+  function inline(parent, text) {
+    var last = 0, m;
+    INLINE.lastIndex = 0;
+    while ((m = INLINE.exec(text))) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var t = m[0], node;
+      if (m[1]) node = el('code', 'md-code', t.slice(1, -1));
+      else if (m[2]) {
+        // $5 и $10 в обычном тексте — не формула: формула не начинается и не кончается пробелом
+        var inner = t.slice(1, -1);
+        if (/^\s|\s$/.test(inner) || /^\d/.test(inner) && /\d$/.test(inner) && !/[\\^_=+]/.test(inner)) { node = document.createTextNode(t); }
+        else { node = el('span', 'md-math'); node.dataset.math = inner; node.textContent = inner; }
+      }
+      else if (m[3] || m[4]) { node = el('strong'); inline(node, t.slice(2, -2)); }
+      else if (m[5] || m[6]) { node = el('em'); inline(node, t.slice(1, -1)); }
+      else if (m[7]) {
+        node = el('a'); node.href = m[8]; node.target = '_blank'; node.rel = 'noopener noreferrer';
+        node.textContent = t.slice(1, t.indexOf(']('));
+      }
+      parent.appendChild(node);
+      last = m.index + t.length;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function lines(parent, arr) {
+    arr.forEach(function (line, i) { if (i) parent.appendChild(el('br')); inline(parent, line); });
+  }
+
+  // ---------- Блоки ----------
+  function splitRow(row) {
+    return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
+  }
+
+  function codeBlock(lang, code) {
+    var wrap = el('div', 'md-pre');
+    var head = el('div', 'md-pre-head');
+    head.appendChild(el('span', 'md-lang', lang || 'код'));
+    var copy = el('button', 'md-copy', 'Копировать'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      copyText(code).then(function () { copy.textContent = 'Скопировано'; setTimeout(function () { copy.textContent = 'Копировать'; }, 1500); });
+    });
+    head.appendChild(copy);
+    var pre = el('pre'); var c = el('code', lang ? 'language-' + lang.toLowerCase() : '', code);
+    pre.appendChild(c); wrap.appendChild(head); wrap.appendChild(pre);
+    return wrap;
+  }
+
+  function render(target, text) {
+    var src = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var i = 0, para = [];
+    function flush() { if (para.length) { var p = el('p'); lines(p, para); target.appendChild(p); para = []; } }
+
+    while (i < src.length) {
+      var line = src[i], m;
+      // Код
+      if ((m = line.match(/^\s*(```|~~~)\s*([\w+#.-]*)\s*$/))) {
+        flush(); var fence = m[1], lang = m[2], buf = []; i++;
+        while (i < src.length && src[i].trim() !== fence) { buf.push(src[i]); i++; }
+        i++; target.appendChild(codeBlock(lang, buf.join('\n'))); continue;
+      }
+      // Формула блоком
+      if (line.trim().indexOf('$$') === 0) {
+        flush(); var t = line.trim().slice(2), mb = [];
+        if (t.slice(-2) === '$$' && t.length > 2) { mb.push(t.slice(0, -2)); i++; }
+        else {
+          if (t) mb.push(t); i++;
+          while (i < src.length && src[i].trim().slice(-2) !== '$$') { mb.push(src[i]); i++; }
+          if (i < src.length) { mb.push(src[i].trim().slice(0, -2)); i++; }
+        }
+        var d = el('div', 'md-math md-math-block'); d.dataset.math = mb.join('\n'); d.dataset.display = '1'; d.textContent = mb.join('\n');
+        target.appendChild(d); continue;
+      }
+      // Пустая строка
+      if (!line.trim()) { flush(); i++; continue; }
+      // Заголовок
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+        flush(); var h = el('h' + Math.min(6, m[1].length + 2), 'md-h'); inline(h, m[2]); target.appendChild(h); i++; continue;
+      }
+      // Линия
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); target.appendChild(el('hr')); i++; continue; }
+      // Цитата
+      if (/^\s*>/.test(line)) {
+        flush(); var q = el('blockquote'), qb = [];
+        while (i < src.length && /^\s*>/.test(src[i])) { qb.push(src[i].replace(/^\s*>\s?/, '')); i++; }
+        var qp = el('p'); lines(qp, qb); q.appendChild(qp); target.appendChild(q); continue;
+      }
+      // Таблица
+      if (line.indexOf('|') !== -1 && i + 1 < src.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(src[i + 1])) {
+        flush(); var scroll = el('div', 'md-table'), table = el('table'), thead = el('thead'), tr = el('tr');
+        splitRow(line).forEach(function (c) { var th = el('th'); inline(th, c); tr.appendChild(th); });
+        thead.appendChild(tr); table.appendChild(thead); i += 2;
+        var tbody = el('tbody');
+        while (i < src.length && src[i].indexOf('|') !== -1 && src[i].trim()) {
+          var r = el('tr'); splitRow(src[i]).forEach(function (c) { var td = el('td'); inline(td, c); r.appendChild(td); });
+          tbody.appendChild(r); i++;
+        }
+        table.appendChild(tbody); scroll.appendChild(table); target.appendChild(scroll); continue;
+      }
+      // Списки
+      if ((m = line.match(/^\s*([-*+•]|\d+[.)])\s+(.*)$/))) {
+        flush(); var ordered = /\d/.test(m[1]), list = el(ordered ? 'ol' : 'ul');
+        if (ordered) list.start = parseInt(m[1], 10) || 1;
+        while (i < src.length && (m = src[i].match(/^\s*([-*+•]|\d+[.)])\s+(.*)$/)) && /\d/.test(m[1]) === ordered) {
+          var li = el('li'); inline(li, m[2]); i++;
+          // Продолжение пункта на следующих строках с отступом
+          while (i < src.length && /^\s{2,}\S/.test(src[i]) && !/^\s*([-*+•]|\d+[.)])\s+/.test(src[i])) { li.appendChild(el('br')); inline(li, src[i].trim()); i++; }
+          list.appendChild(li);
+        }
+        target.appendChild(list); continue;
+      }
+      para.push(line); i++;
+    }
+    flush();
+    enhance(target);
+  }
+
+  // ---------- Подсветка и формулы: загружаем по требованию ----------
+  var loaded = {};
+  function load(name) {
+    if (loaded[name]) return loaded[name];
+    var cfg = document.getElementById('md-assets');
+    if (!cfg) return Promise.reject(new Error('no assets'));
+    loaded[name] = new Promise(function (resolve, reject) {
+      if (name === 'katex') {
+        var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = cfg.dataset.katexCss; document.head.appendChild(css);
+      }
+      var s = document.createElement('script'); s.src = cfg.dataset[name === 'katex' ? 'katexJs' : 'hljsJs'];
+      s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
+    });
+    return loaded[name];
+  }
+
+  function enhance(root) {
+    var codes = root.querySelectorAll('.md-pre code');
+    if (codes.length) load('hljs').then(function () {
+      codes.forEach(function (c) { if (window.hljs && !c.dataset.highlighted) { try { window.hljs.highlightElement(c); } catch (e) { /* оставим без подсветки */ } } });
+    }).catch(function () {});
+    var maths = root.querySelectorAll('[data-math]');
+    if (maths.length) load('katex').then(function () {
+      maths.forEach(function (m) {
+        try { window.katex.render(m.dataset.math, m, { displayMode: m.dataset.display === '1', throwOnError: false, trust: false, strict: 'ignore' }); }
+        catch (e) { /* формула останется текстом */ }
+      });
+    }).catch(function () {});
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } finally { ta.remove(); }
+    return Promise.resolve();
+  }
+
+  window.ViggoMarkdown = { render: render, copyText: copyText };
+})();

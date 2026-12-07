@@ -34,6 +34,8 @@ class FactSerializer(serializers.ModelSerializer):
 
 class SendSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=MAX_MESSAGE, trim_whitespace=True)
+    # Случайный id из приложения: повторная отправка того же сообщения не создаёт дубль
+    client_id = serializers.RegexField(r"^[A-Za-z0-9-]{8,40}$", required=False, allow_blank=True)
 
 
 def own_conversation(request, pk):
@@ -83,33 +85,71 @@ class MessagesView(SecureAPIView):
         s = SendSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         text = s.validated_data["content"]
+        client_id = s.validated_data.get("client_id", "")
         user = request.user
 
+        if client_id:
+            # Повторная отправка (обрыв сети, двойное нажатие): возвращаем уже сохранённое
+            prev = conv.messages.filter(role="user", client_id=client_id).first()
+            if prev:
+                answer = conv.messages.filter(role="assistant", id__gt=prev.id).order_by("id").first()
+                if answer:
+                    return Response(reply_payload(conv, prev, answer, []), status=status.HTTP_200_OK)
+                return Response(reply_payload(conv, prev, answer_for(conv, user), []), status=status.HTTP_201_CREATED)
+
         with transaction.atomic():
-            user_msg = Message.objects.create(conversation=conv, role="user", content=text)
+            user_msg = Message.objects.create(conversation=conv, role="user", content=text, client_id=client_id)
             if not conv.title:
                 conv.title = text[:60]
             learned = remember(user, text) if user.auto_memory else []
+        bot_msg = answer_for(conv, user)
+        return Response(reply_payload(conv, user_msg, bot_msg, learned), status=status.HTTP_201_CREATED)
 
-        facts = list(user.memory.values_list("text", flat=True))
-        # Демо-ответы в контекст модели не попадают
-        history = [{"role": m.role, "content": m.content}
-                   for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
-        reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts), history)
-        demo = reply is None
-        if demo:
-            reply = ai.demo_reply(user, facts)
 
-        bot_msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
-                                         is_demo=demo, model=model_id)
-        conv.save(update_fields=["title", "updated_at"])
-        return Response({
-            "user_message": MessageSerializer(user_msg).data,
-            "assistant_message": MessageSerializer(bot_msg).data,
-            "learned": learned,
-            "demo": demo,
-            "conversation": ConversationSerializer(conv).data,
-        }, status=status.HTTP_201_CREATED)
+def answer_for(conv, user):
+    """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
+    facts = list(user.memory.values_list("text", flat=True))
+    # Демо-ответы в контекст модели не попадают
+    history = [{"role": m.role, "content": m.content}
+               for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
+    reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts), history)
+    demo = reply is None
+    if demo:
+        reply = ai.demo_reply(user, facts)
+    msg = Message.objects.create(conversation=conv, role="assistant", content=reply, is_demo=demo, model=model_id)
+    conv.save(update_fields=["title", "updated_at"])
+    return msg
+
+
+def reply_payload(conv, user_msg, bot_msg, learned):
+    return {
+        "user_message": MessageSerializer(user_msg).data,
+        "assistant_message": MessageSerializer(bot_msg).data,
+        "learned": learned,
+        "demo": bot_msg.is_demo,
+        "conversation": ConversationSerializer(conv).data,
+    }
+
+
+class RegenerateView(SecureAPIView):
+    """Заново ответить на последний вопрос: последний ответ Viggo заменяется новым."""
+    throttle_scope = "chat"
+
+    def get_throttles(self):
+        return [ScopedRateThrottle(), UserRateThrottle()]
+
+    def post(self, request, pk):
+        conv = own_conversation(request, pk)
+        last = conv.messages.order_by("-created_at", "-id").first()
+        if last is None:
+            return Response({"error": "В диалоге пока нет вопросов"}, status=400)
+        if last.role == "assistant":
+            last.delete()
+        user_msg = conv.messages.filter(role="user").order_by("-created_at", "-id").first()
+        if user_msg is None:
+            return Response({"error": "В диалоге пока нет вопросов"}, status=400)
+        bot_msg = answer_for(conv, request.user)
+        return Response(reply_payload(conv, user_msg, bot_msg, []), status=status.HTTP_201_CREATED)
 
 
 def remember(user, text):

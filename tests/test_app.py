@@ -376,3 +376,29 @@ def test_missing_model_switches_to_available(settings, monkeypatch):
     assert ai.ask_model("s", [{"role": "user", "content": "x"}]) == ("Привет", "openai/gpt-oss-120b")
     assert used == ["old-model", "openai/gpt-oss-120b", "openai/gpt-oss-120b"]  # второй раз сразу нужная
     cache.clear()
+
+
+def test_resend_with_same_client_id_does_not_duplicate():
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    url = f"/api/conversations/{conv['id']}/messages/"
+    first = post(c, url, {"content": "Что такое JOIN?", "client_id": "abc12345-xyz"})
+    again = post(c, url, {"content": "Что такое JOIN?", "client_id": "abc12345-xyz"})
+    assert first.status_code == 201 and again.status_code == 200
+    assert again.json()["assistant_message"]["id"] == first.json()["assistant_message"]["id"]
+    msgs = c.get(url).json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    assert post(c, url, {"content": "x", "client_id": "bad id!"}).status_code == 400
+
+
+def test_regenerate_replaces_last_answer():
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    assert post(c, f"/api/conversations/{conv['id']}/regenerate/").status_code == 400
+    old = post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Объясни циклы"}).json()
+    r = post(c, f"/api/conversations/{conv['id']}/regenerate/")
+    assert r.status_code == 201 and r.json()["assistant_message"]["id"] != old["assistant_message"]["id"]
+    msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    other = client(); register(other, "o@example.com")
+    assert post(other, f"/api/conversations/{conv['id']}/regenerate/").status_code == 404

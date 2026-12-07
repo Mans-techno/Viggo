@@ -43,7 +43,7 @@ privacy = _page("v2/privacy.html")
 terms = _page("v2/terms.html")
 login = _page("v2/auth.html", mode="login")
 register = _page("v2/auth.html", mode="register")
-app = _page("app.html")
+app = _page("v2/app.html")
 settings_page = _page("settings.html")
 help_page = _page("v2/help.html")
 
