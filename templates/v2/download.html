@@ -14,26 +14,53 @@
         <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5l1.8-3.1a.4.4 0 0 0-.7-.4l-1.8 3.1a11 11 0 0 0-9.8 0L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A9.6 9.6 0 0 0 2 17h20a9.6 9.6 0 0 0-4.4-7.5zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg></span>
         <div class="platform-body">
           <h2>Android</h2>
-          <p class="muted small">Android 8 и новее · файл APK</p>
+          <p class="muted small">Android 8 и новее · файл APK{% if release.android %} · {{ release.android.size_mb }} МБ{% endif %}</p>
         </div>
-        <span class="btn btn-secondary" aria-disabled="true">Готовится</span>
+        {% if release.android %}<a class="btn btn-primary" href="{{ release.android.url }}" download>Скачать APK</a>
+        {% else %}<span class="btn btn-secondary" aria-disabled="true">Готовится</span>{% endif %}
       </li>
       <li class="platform">
         <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg></span>
         <div class="platform-body">
           <h2>Windows</h2>
-          <p class="muted small">Windows 10 и 11 · установщик</p>
+          <p class="muted small">Windows 10 и 11 · установщик{% if release.windows %} · {{ release.windows.size_mb }} МБ{% endif %}</p>
         </div>
-        <span class="btn btn-secondary" aria-disabled="true">Готовится</span>
+        {% if release.windows %}<a class="btn btn-primary" href="{{ release.windows.url }}" download>Скачать для Windows</a>
+        {% else %}<span class="btn btn-secondary" aria-disabled="true">Готовится</span>{% endif %}
       </li>
     </ul>
+    {% if release.android or release.windows %}
+    <section class="install" aria-labelledby="install-title">
+      <h2 id="install-title" class="h3">Как установить</h2>
+      <div class="install-grid">
+        <div>
+          <h3>Android</h3>
+          <ol>
+            <li>Скачай APK и открой файл.</li>
+            <li>Телефон спросит разрешение на установку из этого источника — разреши для браузера.</li>
+            <li>Нажми «Установить». Viggo появится среди приложений.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Windows</h3>
+          <ol>
+            <li>Скачай установщик и запусти его.</li>
+            <li>Если Windows покажет «Система Windows защитила ваш компьютер» — нажми «Подробнее» → «Выполнить в любом случае». Так бывает с новыми программами без платной подписи.</li>
+            <li>Viggo появится в меню «Пуск».</li>
+          </ol>
+        </div>
+      </div>
+      {% if release.version %}<p class="faint small">Версия {{ release.version }}</p>{% endif %}
+    </section>
+    {% else %}
     <div class="note">
       <span class="dot"></span>
-      <p>Приложения выйдут вместе с новой версией Viggo. А пока можно учиться в браузере — аккаунт потом откроется и в приложении.</p>
+      <p>Приложения собираются. А пока можно учиться в браузере — аккаунт потом откроется и в приложении.</p>
     </div>
+    {% endif %}
     <div class="cluster">
-      <a class="btn btn-primary" href="/register/">Открыть веб-версию</a>
-      <a class="btn btn-secondary" href="/login/">У меня есть аккаунт</a>
+      <a class="btn btn-secondary" href="/register/">Открыть веб-версию</a>
+      <a class="btn btn-ghost" href="/login/">У меня есть аккаунт</a>
     </div>
     <p class="faint small page-foot">Версии для iPhone пока нет.</p>
   </div>

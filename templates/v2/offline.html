@@ -1,0 +1,14 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}Нет сети · Viggo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+<main id="main" class="page offline">
+  <div class="container page-narrow state">
+    <span class="state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg></span>
+    <h1 class="h3">Нет подключения к интернету</h1>
+    <p>Viggo нужен интернет, чтобы отвечать. Проверь сеть — диалоги никуда не пропадут.</p>
+    <a class="btn btn-primary" href="/app/">Попробовать снова</a>
+  </div>
+</main>
+{% endblock %}

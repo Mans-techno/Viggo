@@ -22,3 +22,9 @@
   .platform { flex-wrap: wrap; }
   .platform .btn { width: 100%; }
 }
+.install { display: grid; gap: var(--space-5); margin-bottom: var(--space-8); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+.install h3 { font-size: var(--text-md); margin-bottom: var(--space-3); }
+.install ol { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
+.offline { min-height: 100dvh; display: grid; place-items: center; }
+@media (max-width: 640px) { .install-grid { grid-template-columns: 1fr; } }

@@ -1,6 +1,13 @@
+import json
+import logging
+
+import requests
 from django.conf import settings
-from django.http import Http404, HttpResponse
+from django.contrib.staticfiles import finders
+from django.core.cache import cache
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.templatetags.static import static
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
@@ -32,7 +39,6 @@ SUBJECTS = [
 ]
 
 landing = _page("v2/landing.html", subjects=SUBJECTS)
-download = _page("v2/download.html")
 privacy = _page("v2/privacy.html")
 terms = _page("v2/terms.html")
 login = _page("auth.html", mode="login")
@@ -63,3 +69,73 @@ def ui_kit(request):
     if not (settings.DEBUG or (request.user.is_authenticated and request.user.is_staff)):
         raise Http404
     return render(request, "v2/ui.html")
+
+
+# ---------- Приложение: PWA, Android, Windows ----------
+log = logging.getLogger("viggo.pages")
+offline = _page("v2/offline.html")
+
+
+@require_GET
+def manifest(request):
+    data = {
+        "name": "Viggo — AI-наставник", "short_name": "Viggo", "lang": "ru",
+        "description": "Персональный AI-наставник для учёбы",
+        "start_url": "/app/?source=pwa", "scope": "/", "display": "standalone",
+        "background_color": "#0A0A0B", "theme_color": "#0A0A0B",
+        "icons": [
+            {"src": static("icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": static("icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+            {"src": static("icons/maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    return HttpResponse(json.dumps(data, ensure_ascii=False), content_type="application/manifest+json")
+
+
+@require_GET
+def service_worker(request):
+    # Отдаём с корня сайта, чтобы worker управлял всеми страницами
+    with open(finders.find("pwa/sw.js"), encoding="utf-8") as f:
+        resp = HttpResponse(f.read(), content_type="application/javascript")
+    resp["Cache-Control"] = "no-cache"
+    return resp
+
+
+@require_GET
+def assetlinks(request):
+    # Связь сайта и Android-приложения: без неё в приложении видна адресная строка
+    if not settings.ANDROID_PACKAGE or not settings.ANDROID_CERT_SHA256:
+        return JsonResponse([], safe=False)
+    return JsonResponse([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {"namespace": "android_app", "package_name": settings.ANDROID_PACKAGE,
+                   "sha256_cert_fingerprints": settings.ANDROID_CERT_SHA256},
+    }], safe=False)
+
+
+def latest_release():
+    """Файлы последнего выпуска приложений на GitHub. Кэш 10 минут; при ошибке — пусто."""
+    cached = cache.get("viggo:release")
+    if cached is not None:
+        return cached
+    found = {}
+    try:
+        r = requests.get(f"https://api.github.com/repos/{settings.APPS_REPO}/releases/latest",
+                         headers={"Accept": "application/vnd.github+json"}, timeout=4)
+        if r.ok:
+            for a in r.json().get("assets", []):
+                name = a.get("name", "")
+                kind = "android" if name.endswith(".apk") else "windows" if name.endswith(".exe") else None
+                if kind:
+                    found[kind] = {"url": a["browser_download_url"], "size_mb": round(a.get("size", 0) / 1048576, 1)}
+            found["version"] = r.json().get("tag_name", "")
+    except (requests.RequestException, ValueError, KeyError) as e:
+        log.warning("Не удалось получить выпуск приложений: %s", type(e).__name__)
+    cache.set("viggo:release", found, 600)
+    return found
+
+
+@require_GET
+@ensure_csrf_cookie
+def download(request):
+    return render(request, "v2/download.html", {"release": latest_release()})

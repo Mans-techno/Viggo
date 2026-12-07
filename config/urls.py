@@ -19,6 +19,10 @@ urlpatterns = [
     path("terms/", pages.terms, name="terms"),
     path("robots.txt", pages.robots_txt),
     path("ui/", pages.ui_kit),
+    path("offline/", pages.offline),
+    path("manifest.webmanifest", pages.manifest),
+    path("sw.js", pages.service_worker),
+    path(".well-known/assetlinks.json", pages.assetlinks),
 ]
 
 handler404 = "pages.views.not_found"

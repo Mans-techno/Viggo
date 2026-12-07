@@ -66,6 +66,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "accounts.middleware.JWTCookieMiddleware",
+    "pages.middleware.AppOnlyMiddleware",
     "accounts.middleware.LoginRequiredPagesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -204,6 +205,17 @@ FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").rstrip("/")
 FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "")
 FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "")
 MODEL_TIMEOUT = int(os.environ.get("MODEL_TIMEOUT", "55"))
+
+# ---------- Приложения ----------
+APPS_REPO = os.environ.get("APPS_REPO", "Mans-techno/Viggo")  # выпуски APK и установщика Windows
+ANDROID_PACKAGE = os.environ.get("ANDROID_PACKAGE", "com.viggo.app")
+# Отпечаток ключа подписи Android-приложения (публичный, не секрет)
+ANDROID_CERT_SHA256 = env_list(
+    "ANDROID_CERT_SHA256",
+    "BE:ED:5F:C5:9B:98:C4:0B:4E:D6:FE:70:AC:08:8F:92:89:0C:7C:95:F9:27:AE:D2:0B:66:03:0C:CD:19:DD:9D",
+)
+# Когда приложения выйдут: APP_ONLY=1 — чат и регистрация только в приложении, браузер ведёт на /download/
+APP_ONLY = env_bool("APP_ONLY", False)
 
 LOGGING = {
     "version": 1,

@@ -281,3 +281,46 @@ def test_ui_kit_only_for_staff():
     User.objects.filter(email="staff@example.com").update(is_staff=True)
     r = c.get("/ui/")
     assert r.status_code == 200 and "Design System" in r.content.decode()
+
+
+# ---------- Приложения ----------
+@pytest.fixture(autouse=True)
+def no_github(monkeypatch):
+    """Тесты не ходят в GitHub: по умолчанию выпусков нет."""
+    from django.core.cache import cache
+    cache.delete("viggo:release")
+    from pages import views
+    monkeypatch.setattr(views, "latest_release", lambda: {})
+
+
+def test_pwa_files():
+    c = Client()
+    m = c.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.json()["display"] == "standalone"
+    sw = c.get("/sw.js")
+    assert sw.status_code == 200 and sw["Content-Type"].startswith("application/javascript")
+    al = c.get("/.well-known/assetlinks.json").json()
+    assert al[0]["target"]["package_name"] == "com.viggo.app"
+    assert c.get("/offline/").status_code == 200
+
+
+def test_download_page_shows_release(monkeypatch):
+    from pages import views
+    assert "Готовится" in Client().get("/download/").content.decode()
+    monkeypatch.setattr(views, "latest_release", lambda: {
+        "android": {"url": "https://example.com/Viggo.apk", "size_mb": 1.2},
+        "windows": {"url": "https://example.com/Viggo-Setup.exe", "size_mb": 3.4}, "version": "app-v1"})
+    html = Client().get("/download/").content.decode()
+    assert "https://example.com/Viggo.apk" in html and "Viggo-Setup.exe" in html and "Как установить" in html
+
+
+def test_app_only_mode(settings):
+    settings.APP_ONLY = True
+    browser = Client()
+    r = browser.get("/register/")
+    assert r.status_code == 302 and r["Location"] == "/download/"
+    app = Client()
+    r = app.get("/register/?source=android")
+    assert r.status_code == 200 and app.cookies["viggo_client"].value == "app"
+    assert app.get("/login/").status_code == 200  # cookie запомнилась
+    assert browser.get("/").status_code == 200  # главная открыта всем
