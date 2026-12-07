@@ -1,0 +1,24 @@
+/* Простые страницы: скачать, политика, условия */
+.page { padding: var(--space-16) 0 var(--space-24); }
+.page-narrow { max-width: 760px; }
+.page-title { font-size: var(--text-2xl); margin-bottom: var(--space-4); }
+.page .lead { margin-bottom: var(--space-10); }
+.platforms { list-style: none; margin: 0 0 var(--space-6); padding: 0; display: grid; gap: var(--space-3); }
+.platform { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+.platform-icon { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 52px; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
+.platform-icon svg { width: 26px; height: 26px; }
+.platform-body { flex: 1; min-width: 0; }
+.platform-body h2 { font-size: var(--text-lg); }
+.platform .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; }
+.note { display: flex; gap: var(--space-3); align-items: baseline; margin-bottom: var(--space-8); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--accent-soft); }
+.note p { font-size: var(--text-sm); color: var(--text); }
+.note .dot { transform: translateY(-2px); }
+.page-foot { margin-top: var(--space-8); }
+.prose h2 { font-size: var(--text-xl); margin: var(--space-10) 0 var(--space-3); }
+.prose p, .prose li { color: var(--text-muted); }
+.prose ul { padding-left: 1.2em; display: grid; gap: var(--space-2); }
+.prose b { color: var(--text); font-weight: 600; }
+@media (max-width: 520px) {
+  .platform { flex-wrap: wrap; }
+  .platform .btn { width: 100%; }
+}

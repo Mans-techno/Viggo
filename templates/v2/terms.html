@@ -1,0 +1,29 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}Условия использования · Viggo{% endblock %}
+{% block description %}Правила использования Viggo.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+{% include "v2/_nav.html" %}
+<main id="main" class="page">
+  <article class="container page-narrow prose">
+    <h1 class="page-title">Условия использования</h1>
+    <p class="faint small">Обновлено 8 декабря 2026</p>
+    <h2>Что такое Viggo</h2>
+    <p>Viggo — AI-наставник для учёбы. Он помогает разобраться в теме, но может ошибаться. Важные ответы, особенно для экзаменов и работы, проверяй по учебнику или у преподавателя.</p>
+    <h2>Аккаунт</h2>
+    <p>Используй настоящий email и надёжный пароль и не передавай доступ другим. За действия в аккаунте отвечает его владелец.</p>
+    <h2>Что нельзя</h2>
+    <ul>
+      <li>Пытаться получить доступ к чужим данным или нарушить работу сервиса.</li>
+      <li>Использовать Viggo для вреда другим людям.</li>
+      <li>Массово отправлять запросы автоматически.</li>
+    </ul>
+    <h2>Сервис</h2>
+    <p>Viggo развивается: функции могут меняться, а модель — обновляться. О заметных изменениях этих условий сообщим на сайте.</p>
+    <h2>Контакты</h2>
+    <p><a href="https://t.me/Mansch1k" rel="noopener">Telegram</a></p>
+  </article>
+</main>
+{% include "v2/_footer.html" %}
+{% endblock %}

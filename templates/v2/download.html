@@ -1,0 +1,42 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}Скачать Viggo для Android и Windows{% endblock %}
+{% block description %}Скачай приложение Viggo для Android или Windows. Регистрация и чат с AI-наставником — внутри приложения.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+{% include "v2/_nav.html" %}
+<main id="main" class="page">
+  <div class="container page-narrow">
+    <h1 class="page-title">Скачать Viggo</h1>
+    <p class="lead">Регистрация, чат и прогресс — внутри приложения. Аккаунт один на всех устройствах.</p>
+    <ul class="platforms">
+      <li class="platform">
+        <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5l1.8-3.1a.4.4 0 0 0-.7-.4l-1.8 3.1a11 11 0 0 0-9.8 0L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A9.6 9.6 0 0 0 2 17h20a9.6 9.6 0 0 0-4.4-7.5zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg></span>
+        <div class="platform-body">
+          <h2>Android</h2>
+          <p class="muted small">Android 8 и новее · файл APK</p>
+        </div>
+        <span class="btn btn-secondary" aria-disabled="true">Готовится</span>
+      </li>
+      <li class="platform">
+        <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg></span>
+        <div class="platform-body">
+          <h2>Windows</h2>
+          <p class="muted small">Windows 10 и 11 · установщик</p>
+        </div>
+        <span class="btn btn-secondary" aria-disabled="true">Готовится</span>
+      </li>
+    </ul>
+    <div class="note">
+      <span class="dot"></span>
+      <p>Приложения выйдут вместе с новой версией Viggo. А пока можно учиться в браузере — аккаунт потом откроется и в приложении.</p>
+    </div>
+    <div class="cluster">
+      <a class="btn btn-primary" href="/register/">Открыть веб-версию</a>
+      <a class="btn btn-secondary" href="/login/">У меня есть аккаунт</a>
+    </div>
+    <p class="faint small page-foot">Версии для iPhone пока нет.</p>
+  </div>
+</main>
+{% include "v2/_footer.html" %}
+{% endblock %}

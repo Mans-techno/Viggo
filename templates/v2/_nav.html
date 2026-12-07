@@ -1,0 +1,28 @@
+{% load static %}
+<header class="nav" id="top">
+  <div class="container nav-row">
+    <a class="brand" href="/" aria-label="Viggo — на главную"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
+    <ul class="nav-links">
+      <li><a href="/#features">Возможности</a></li>
+      <li><a href="/#subjects">Предметы</a></li>
+      <li><a href="/#how">Как это работает</a></li>
+      <li><a href="/#safety">Безопасность</a></li>
+    </ul>
+    <button class="icon-btn nav-toggle" type="button" aria-controls="site-drawer" aria-expanded="false" aria-label="Открыть меню">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+    </button>
+    <div class="nav-actions hide-mobile">
+      <a class="btn btn-primary" href="/download/">Скачать приложение</a>
+    </div>
+  </div>
+  <nav class="drawer" id="site-drawer" hidden aria-label="Меню">
+    <ul>
+      <li><a href="/#features">Возможности</a></li>
+      <li><a href="/#subjects">Предметы</a></li>
+      <li><a href="/#how">Как это работает</a></li>
+      <li><a href="/#safety">Безопасность</a></li>
+      <li><a href="/help/">Помощь</a></li>
+    </ul>
+    <a class="btn btn-primary btn-lg btn-block" href="/download/">Скачать приложение</a>
+  </nav>
+</header>

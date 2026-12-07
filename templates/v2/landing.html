@@ -1,0 +1,150 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}Viggo — персональный AI-наставник для учёбы{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}">{% endblock %}
+{% block body %}
+{% include "v2/_nav.html" %}
+<main id="main">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>{{ MODEL_NAME }} {{ MODEL_VERSION }} учится каждый день</p>
+        <h1>Учись умнее. Расти быстрее. Вместе с&nbsp;Viggo.</h1>
+        <p class="lead">Твой персональный AI-наставник, который адаптируется к&nbsp;твоему уровню, объясняет сложные темы и&nbsp;помогает достигать настоящих результатов.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/download/">Начать обучение</a>
+          <a class="btn btn-secondary btn-lg" href="#features">Посмотреть возможности</a>
+        </div>
+      </div>
+
+      <div class="demo" data-demo>
+        <div class="demo-top">
+          <img src="{% static 'img/logo-mark.png' %}" alt="" width="28" height="28">
+          <strong>Viggo</strong>
+          <span class="demo-status"><span class="dot"></span>в сети</span>
+        </div>
+        <div class="demo-tabs" role="tablist" aria-label="Пример урока">
+          <button role="tab" type="button" aria-selected="true" data-topic="sql">SQL</button>
+          <button role="tab" type="button" aria-selected="false" data-topic="python" tabindex="-1">Python</button>
+          <button role="tab" type="button" aria-selected="false" data-topic="math" tabindex="-1">Математика</button>
+        </div>
+        <div class="demo-thread" data-thread aria-live="polite">
+          <div class="bubble user">Не понимаю, чем WHERE отличается от HAVING</div>
+          <div class="bubble ai"><b>Шаг 1.</b> WHERE отбирает строки до группировки.<br><b>Шаг 2.</b> HAVING фильтрует уже готовые группы.<br>Дать задачу, чтобы проверить?</div>
+          <div class="memory-chip"><span class="dot"></span>Запомнил: тема — группировка в SQL</div>
+        </div>
+        <div class="demo-input" aria-hidden="true"><span>Спроси о любой теме…</span><span class="demo-send"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="features-title">Не просто чат‑бот, а&nbsp;наставник</h2>
+        <p class="muted">Viggo помнит, что ты уже знаешь, и&nbsp;ведёт к&nbsp;ответу, а&nbsp;не&nbsp;выдаёт его сразу.</p>
+      </div>
+      <ul class="features">
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+          <h3>Персональный наставник</h3>
+          <p>Учитывает твои цели, уровень и&nbsp;удобный стиль: по&nbsp;шагам, кратко или с&nbsp;примерами.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span>
+          <h3>Адаптивное обучение</h3>
+          <p>Объясняет проще, если тема не&nbsp;заходит, и&nbsp;глубже, если ты уже уверен.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2.4 1.4 4.4 3 5.5V18h6v-3.5c1.6-1.1 3-3.1 3-5.5a6 6 0 0 0-6-6zM9 21h6"/></svg></span>
+          <h3>Память прогресса</h3>
+          <p>Запоминает, что ты изучаешь и&nbsp;что даётся трудно. Всё это можно посмотреть и&nbsp;удалить.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></span>
+          <h3>Интерактивные задания <span class="badge badge-plain">Скоро</span></h3>
+          <p>Тесты, пропуски, код и&nbsp;задачи с&nbsp;проверкой. Сложность подбирается под&nbsp;тебя.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8.5 11h5"/></svg></span>
+          <h3>Разбор ошибок <span class="badge badge-plain">Скоро</span></h3>
+          <p>Показывает, где именно ошибка, и&nbsp;объясняет почему, а&nbsp;не&nbsp;просто «неверно».</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg></span>
+          <h3>История обучения</h3>
+          <p>Все диалоги сохраняются. Можно вернуться к&nbsp;любой теме и&nbsp;продолжить.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="subjects" aria-labelledby="subjects-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="subjects-title">Предметы</h2>
+        <p class="muted">Начали с&nbsp;того, что Viggo знает лучше всего. Новые предметы открываем, когда модель объясняет их без ошибок.</p>
+      </div>
+      <ul class="subjects">
+        {% for s in subjects %}
+        <li class="subject{% if s.status == 'soon' %} is-soon{% endif %}{% if s.wide %} is-wide{% endif %}">
+          <div class="subject-top">
+            <span class="subject-icon" aria-hidden="true">{{ s.icon }}</span>
+            {% if s.status == 'ready' %}<span class="badge badge-success">Доступно</span>
+            {% elif s.status == 'basic' %}<span class="badge">Базовый уровень</span>
+            {% else %}<span class="badge badge-plain">Скоро</span>{% endif %}
+          </div>
+          <h3>{{ s.name }}</h3>
+          <p>{{ s.text }}</p>
+          <p class="subject-level faint">{{ s.level }}</p>
+          {% if s.status == 'soon' %}
+            <span class="btn btn-secondary btn-sm" aria-disabled="true">Скоро</span>
+          {% else %}
+            <a class="btn btn-secondary btn-sm" href="/download/" aria-label="Начать: {{ s.name }}">Начать</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="how-title">Как работает Viggo</h2>
+      </div>
+      <ol class="steps">
+        <li><span class="step-num">1</span><h3>Выбираешь предмет</h3><p>Python, SQL, математика или любая своя тема.</p></li>
+        <li><span class="step-num">2</span><h3>Viggo узнаёт твой уровень</h3><p>По&nbsp;твоим ответам и&nbsp;настройкам понимает, с&nbsp;чего начать.</p></li>
+        <li><span class="step-num">3</span><h3>Объясняет и&nbsp;даёт задания</h3><p>По&nbsp;шагам, с&nbsp;примерами и&nbsp;проверкой понимания.</p></li>
+        <li><span class="step-num">4</span><h3>Подстраивает обучение</h3><p>Запоминает трудные темы и&nbsp;возвращается к&nbsp;ним.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="safety" aria-labelledby="safety-title">
+    <div class="container safety-grid">
+      <div class="section-head">
+        <h2 id="safety-title">Твои данные&nbsp;— только твои</h2>
+        <p class="muted">Учёба — личное. Вот как Viggo это защищает.</p>
+      </div>
+      <ul class="safety">
+        <li><h3>Защита аккаунта</h3><p>Пароль хранится только в&nbsp;виде надёжного хэша. Попытки входа ограничены, после смены пароля все другие устройства выходят.</p></li>
+        <li><h3>Безопасный вход</h3><p>Ключи входа лежат в&nbsp;защищённых cookie, недоступных скриптам, а&nbsp;каждый запрос защищён от&nbsp;подделки (CSRF).</p></li>
+        <li><h3>Приватность</h3><p>Диалоги и&nbsp;память видишь только ты. Сервер проверяет владельца при каждом запросе.</p></li>
+        <li><h3>Управление данными</h3><p>Память можно смотреть, править и&nbsp;удалять. Диалоги и&nbsp;аккаунт удаляются в&nbsp;один клик.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="cta-final">
+    <div class="container cta-inner">
+      <h2>Начни учиться сегодня</h2>
+      <p class="muted">Скачай Viggo на&nbsp;телефон или компьютер — регистрация внутри приложения.</p>
+      <a class="btn btn-primary btn-lg" href="/download/">Скачать приложение</a>
+    </div>
+  </section>
+</main>
+{% include "v2/_footer.html" %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/landing.js' %}"></script>{% endblock %}

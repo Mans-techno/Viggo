@@ -118,7 +118,7 @@ def test_private_pages_redirect_and_public_pages_work():
     c = Client()
     r = c.get("/app/")
     assert r.status_code == 302 and r["Location"].startswith("/login/?next=")
-    for url in ("/", "/login/", "/register/", "/help/"):
+    for url in ("/", "/login/", "/register/", "/help/", "/download/", "/privacy/", "/terms/"):
         assert c.get(url).status_code == 200
     assert c.get("/nope/").status_code == 404
 

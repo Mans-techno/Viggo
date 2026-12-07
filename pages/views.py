@@ -13,7 +13,28 @@ def _page(template, **ctx):
     return view
 
 
-landing = _page("landing.html")
+# Статусы честные: «ready» — модель уверенно объясняет, «basic» — помогает на базовом уровне, «soon» — пока нет
+SUBJECTS = [
+    {"name": "Python", "icon": "Py", "status": "ready", "level": "С нуля до функций и классов",
+     "text": "Переменные, циклы, функции, разбор ошибок в твоём коде."},
+    {"name": "SQL", "icon": "DB", "status": "ready", "level": "От SELECT до оконных функций",
+     "text": "Первый навык модели Viggo: запросы, JOIN, группировка."},
+    {"name": "Математика", "icon": "∑", "status": "basic", "level": "Школьная программа",
+     "text": "Алгебра и геометрия с решением по шагам."},
+    {"name": "Английский язык", "icon": "En", "status": "basic", "level": "A1–B1",
+     "text": "Грамматика, слова и практика в диалоге."},
+    {"name": "Физика", "icon": "φ", "status": "soon", "level": "Школьная программа",
+     "text": "Законы и задачи на понятных примерах."},
+    {"name": "Химия", "icon": "Ch", "status": "soon", "level": "Школьная программа",
+     "text": "Реакции, формулы и задачи."},
+    {"name": "Другие предметы", "icon": "?", "status": "basic", "level": "Любой уровень", "wide": True,
+     "text": "История, биология, подготовка к экзаменам — спроси о чём угодно, Viggo попробует помочь."},
+]
+
+landing = _page("v2/landing.html", subjects=SUBJECTS)
+download = _page("v2/download.html")
+privacy = _page("v2/privacy.html")
+terms = _page("v2/terms.html")
 login = _page("auth.html", mode="login")
 register = _page("auth.html", mode="register")
 app = _page("app.html")

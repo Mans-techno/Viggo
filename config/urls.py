@@ -14,6 +14,9 @@ urlpatterns = [
     path("app/", pages.app, name="app"),
     path("settings/", pages.settings_page, name="settings"),
     path("help/", pages.help_page, name="help"),
+    path("download/", pages.download, name="download"),
+    path("privacy/", pages.privacy, name="privacy"),
+    path("terms/", pages.terms, name="terms"),
     path("robots.txt", pages.robots_txt),
     path("ui/", pages.ui_kit),
 ]

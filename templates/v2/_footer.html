@@ -1,0 +1,41 @@
+{% load static %}
+<footer class="footer">
+  <div class="container footer-grid">
+    <div class="footer-about">
+      <a class="brand" href="/"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
+      <p class="muted small">Персональный AI-наставник, который подстраивается под твой уровень и помнит, что ты уже прошёл.</p>
+      <p class="faint small">{{ MODEL_NAME }} {{ MODEL_VERSION }}</p>
+    </div>
+    <nav aria-label="Возможности">
+      <h2 class="footer-title">Возможности</h2>
+      <ul>
+        <li><a href="/#features">Что умеет Viggo</a></li>
+        <li><a href="/#how">Как это работает</a></li>
+        <li><a href="/#safety">Безопасность</a></li>
+        <li><a href="/download/">Скачать приложение</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Предметы">
+      <h2 class="footer-title">Предметы</h2>
+      <ul>
+        <li><a href="/#subjects">Python</a></li>
+        <li><a href="/#subjects">SQL</a></li>
+        <li><a href="/#subjects">Математика</a></li>
+        <li><a href="/#subjects">Английский</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Информация">
+      <h2 class="footer-title">Информация</h2>
+      <ul>
+        <li><a href="/help/">Помощь</a></li>
+        <li><a href="/privacy/">Конфиденциальность</a></li>
+        <li><a href="/terms/">Условия использования</a></li>
+        <li><a href="https://t.me/Mansch1k" rel="noopener">Telegram</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 Viggo</span>
+    <a href="https://huggingface.co/Mansch1k" rel="noopener">Hugging Face</a>
+  </div>
+</footer>
