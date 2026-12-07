@@ -1,0 +1,31 @@
+/* Экран входа и регистрации (в приложении — первый экран) */
+.auth-page { min-height: 100dvh; }
+.auth {
+  position: relative; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
+  padding: calc(var(--space-10) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-10) + env(safe-area-inset-bottom));
+}
+.auth::before { content: ""; position: absolute; top: -260px; left: 50%; width: 760px; height: 620px; transform: translateX(-50%); background: var(--glow); pointer-events: none; }
+.auth-panel { position: relative; width: 100%; max-width: 420px; display: grid; gap: var(--space-5); }
+.auth-logo { justify-self: center; }
+.auth-logo img { width: 64px; height: 64px; border-radius: 18px; box-shadow: var(--shadow-md); }
+.auth-title { text-align: center; font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); letter-spacing: -.03em; }
+.auth-sub { text-align: center; justify-self: center; margin-top: calc(var(--space-3) * -1); }
+.auth-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); }
+.auth-switch a {
+  display: grid; place-items: center; min-height: 40px; border-radius: var(--radius-pill);
+  color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: var(--text-sm);
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.auth-switch a:hover { color: var(--text); }
+.auth-switch a[aria-current="page"] { background: var(--surface-2); color: var(--text); }
+.auth-form { display: grid; gap: var(--space-4); }
+.auth-form .btn { margin-top: var(--space-2); }
+.input-wrap .eye-closed, #pass-toggle[aria-pressed="true"] .eye-open { display: none; }
+#pass-toggle[aria-pressed="true"] .eye-closed { display: block; }
+.strength { height: 4px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.strength span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--danger); transition: width var(--dur-base), background var(--dur-base); }
+.auth-foot { text-align: center; justify-self: center; max-width: 34ch; }
+.auth-foot a { color: var(--text-muted); }
+@media (min-width: 640px) {
+  .auth-panel { padding: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--surface-1) 82%, transparent); box-shadow: var(--shadow-lg); }
+}

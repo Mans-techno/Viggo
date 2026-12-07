@@ -120,7 +120,7 @@ def _error_detail(e):
     return f"HTTP {resp.status_code} {str(msg)[:120]}".strip()
 
 
-def status():
+def status(deep=False):
     """Для /healthz: настроен ли провайдер и что он отвечает (без ключей)."""
     out = []
     for p in providers():
@@ -129,7 +129,18 @@ def status():
             code = r.status_code
         except requests.RequestException as e:
             code = type(e).__name__
-        out.append({"name": p["name"], "host": p["base"].split("/")[2], "model": p["model"], "http": code})
+        item = {"name": p["name"], "host": p["base"].split("/")[2], "model": p["model"], "http": code}
+        if deep:
+            # Один короткий ответ модели: проверяет ключ, модель и формат запроса целиком
+            try:
+                r = requests.post(p["base"] + "/chat/completions", headers=_headers(p), timeout=20, json={
+                    "model": p["model"], "max_tokens": 5,
+                    "messages": [{"role": "user", "content": "Ответь одним словом: привет"}]})
+                r.raise_for_status()
+                item["chat"] = "ok"
+            except requests.RequestException as e:
+                item["chat"] = _error_detail(e) or type(e).__name__
+        out.append(item)
     return out
 
 

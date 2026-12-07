@@ -9,7 +9,7 @@
   document.getElementById('pass-toggle').addEventListener('click', function () {
     var show = pass.type === 'password';
     pass.type = show ? 'text' : 'password';
-    this.textContent = show ? 'Скрыть' : 'Показать';
+    if (!this.hasAttribute('data-icon')) this.textContent = show ? 'Скрыть' : 'Показать';
     this.setAttribute('aria-pressed', String(show));
     this.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
   });
@@ -47,10 +47,10 @@
     if (data.password.length < (mode === 'register' ? 8 : 1)) local.password = mode === 'register' ? 'Минимум 8 символов' : 'Введи пароль';
     if (Object.keys(local).length) { Viggo.showFieldErrors(form, { fields: local }); return; }
 
-    btn.disabled = true; var label = btn.textContent; btn.textContent = 'Подожди…';
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
     Viggo.post('/api/auth/' + mode + '/', data).then(function (r) {
       if (r.ok) { location.href = next(); return; }
-      btn.disabled = false; btn.textContent = label;
+      btn.disabled = false; btn.removeAttribute('aria-busy');
       if (!Viggo.showFieldErrors(form, r.data)) { errBox.textContent = r.data.error || 'Не получилось. Попробуй ещё раз.'; errBox.hidden = false; }
     });
   });

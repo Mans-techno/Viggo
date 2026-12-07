@@ -1,0 +1,58 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}{% if mode == "login" %}Вход{% else %}Регистрация{% endif %} · Viggo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<main id="main" class="auth">
+  <div class="auth-panel">
+    <div class="auth-logo"><img src="{% static 'icons/icon-192.png' %}" alt="" width="64" height="64"></div>
+    <h1 class="auth-title">{% if mode == "login" %}С возвращением{% else %}Создай аккаунт{% endif %}</h1>
+    <p class="auth-sub muted">{% if mode == "login" %}Продолжи учёбу с того места, где остановился.{% else %}Viggo запомнит твой уровень и цели и будет объяснять под тебя.{% endif %}</p>
+
+    <nav class="auth-switch" aria-label="Вход или регистрация">
+      <a href="/login/{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" {% if mode == "login" %}aria-current="page"{% endif %}>Вход</a>
+      <a href="/register/{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" {% if mode == "register" %}aria-current="page"{% endif %}>Регистрация</a>
+    </nav>
+
+    <form id="auth-form" class="auth-form" data-mode="{{ mode }}" novalidate>
+      <div class="alert alert-error" id="form-error" role="alert" hidden></div>
+      {% if mode == "register" %}
+      <div class="field">
+        <label class="label" for="name">Как тебя зовут</label>
+        <input class="input" id="name" name="name" type="text" autocomplete="given-name" required minlength="2" maxlength="60" enterkeyhint="next">
+        <p class="field-error" id="err-name"></p>
+      </div>
+      {% endif %}
+      <div class="field">
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" enterkeyhint="next">
+        <p class="field-error" id="err-email"></p>
+      </div>
+      <div class="field">
+        <label class="label" for="password">Пароль</label>
+        <div class="input-wrap">
+          <input class="input" id="password" name="password" type="password" required minlength="8" maxlength="128" enterkeyhint="go"
+                 autocomplete="{% if mode == 'login' %}current-password{% else %}new-password{% endif %}">
+          <button class="icon-btn" type="button" id="pass-toggle" data-icon aria-label="Показать пароль" aria-pressed="false">
+            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+        {% if mode == "register" %}
+        <div class="strength" aria-hidden="true"><span id="strength-bar"></span></div>
+        <p class="hint" id="strength-text">Минимум 8 символов. Не только цифры и не слишком простой.</p>
+        {% endif %}
+        <p class="field-error" id="err-password"></p>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit"><span>{% if mode == "login" %}Войти{% else %}Создать аккаунт{% endif %}</span></button>
+    </form>
+
+    <p class="auth-foot faint small">
+      {% if mode == "register" %}Создавая аккаунт, ты принимаешь <a href="/terms/">условия</a> и <a href="/privacy/">политику конфиденциальности</a>.
+      {% else %}Забыл пароль? Напиши нам в <a href="https://t.me/Mansch1k" rel="noopener">Telegram</a> — поможем восстановить доступ.{% endif %}
+    </p>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/api.js' %}"></script><script src="{% static 'js/auth.js' %}"></script>{% endblock %}

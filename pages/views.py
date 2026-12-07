@@ -41,8 +41,8 @@ SUBJECTS = [
 landing = _page("v2/landing.html", subjects=SUBJECTS)
 privacy = _page("v2/privacy.html")
 terms = _page("v2/terms.html")
-login = _page("auth.html", mode="login")
-register = _page("auth.html", mode="register")
+login = _page("v2/auth.html", mode="login")
+register = _page("v2/auth.html", mode="register")
 app = _page("app.html")
 settings_page = _page("settings.html")
 help_page = _page("help.html")
@@ -147,7 +147,9 @@ def healthz(request):
     from django.db import connection
     from learning import ai
 
-    data = cache.get("viggo:healthz")
+    deep = request.GET.get("deep") == "1"
+    key = "viggo:healthz:deep" if deep else "viggo:healthz"
+    data = cache.get(key)
     if data is None:
         try:
             with connection.cursor() as cur:
@@ -155,6 +157,6 @@ def healthz(request):
             db = True
         except Exception:  # noqa: BLE001 — здесь важен только факт «работает/нет»
             db = False
-        data = {"db": db, "db_engine": connection.vendor, "model": ai.status()}
-        cache.set("viggo:healthz", data, 60)
+        data = {"db": db, "db_engine": connection.vendor, "model": ai.status(deep=deep)}
+        cache.set(key, data, 60)
     return JsonResponse(data)
