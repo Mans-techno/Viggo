@@ -55,13 +55,15 @@
     {% else %}
     <div class="note">
       <span class="dot"></span>
-      <p>Приложения собираются. А пока можно учиться в браузере — аккаунт потом откроется и в приложении.</p>
+      <p>Приложения собираются — загляни через несколько минут.</p>
     </div>
     {% endif %}
+    {% if not APP_ONLY %}
     <div class="cluster">
       <a class="btn btn-secondary" href="/register/">Открыть веб-версию</a>
       <a class="btn btn-ghost" href="/login/">У меня есть аккаунт</a>
     </div>
+    {% endif %}
     <p class="faint small page-foot">Версии для iPhone пока нет.</p>
   </div>
 </main>

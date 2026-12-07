@@ -351,3 +351,28 @@ def test_app_only_mode(settings):
     assert r.status_code == 200 and app.cookies["viggo_client"].value == "app"
     assert app.get("/login/").status_code == 200  # cookie запомнилась
     assert browser.get("/").status_code == 200  # главная открыта всем
+
+
+def test_missing_model_switches_to_available(settings, monkeypatch):
+    from django.core.cache import cache
+    from learning import ai
+    cache.clear()
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "old-model"
+    used = []
+
+    class R(FakeResp):
+        text = ""
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        used.append(json["model"])
+        if json["model"] == "old-model":
+            r = R(404, {"error": {"code": "model_not_found"}}); r.text = "model_not_found"; return r
+        return R(200, {"choices": [{"message": {"content": "Привет"}}]})
+
+    monkeypatch.setattr(ai.requests, "post", fake_post)
+    monkeypatch.setattr(ai.requests, "get", lambda url, **kw: FakeResp(200, {"data": [
+        {"id": "whisper-large-v3"}, {"id": "openai/gpt-oss-120b"}, {"id": "llama-3.1-8b-instant"}]}))
+    assert ai.ask_model("s", [{"role": "user", "content": "x"}]) == ("Привет", "openai/gpt-oss-120b")
+    assert ai.ask_model("s", [{"role": "user", "content": "x"}]) == ("Привет", "openai/gpt-oss-120b")
+    assert used == ["old-model", "openai/gpt-oss-120b", "openai/gpt-oss-120b"]  # второй раз сразу нужная
+    cache.clear()

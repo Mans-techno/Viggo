@@ -45,7 +45,7 @@ login = _page("v2/auth.html", mode="login")
 register = _page("v2/auth.html", mode="register")
 app = _page("app.html")
 settings_page = _page("settings.html")
-help_page = _page("help.html")
+help_page = _page("v2/help.html")
 
 
 def not_found(request, exception=None):

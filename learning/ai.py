@@ -71,6 +71,36 @@ def providers():
     return out
 
 
+# Если указанной модели у провайдера нет (их иногда снимают), берём первую доступную из списка
+PREFERRED_MODELS = [
+    "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct",
+    "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant",
+]
+SKIP_MODEL_WORDS = ("whisper", "tts", "orpheus", "guard", "safeguard", "embed", "playai")
+
+
+def available_models(p):
+    key = "viggo:models:" + p["base"]
+    ids = cache.get(key)
+    if ids is None:
+        try:
+            r = requests.get(p["base"] + "/models", headers=_headers(p), timeout=5)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json().get("data", []) if not any(w in m["id"] for w in SKIP_MODEL_WORDS)]
+        except (requests.RequestException, ValueError, KeyError):
+            ids = []
+        cache.set(key, ids, 3600)
+    return ids
+
+
+def pick_model(p):
+    ids = available_models(p)
+    for m in PREFERRED_MODELS:
+        if m in ids:
+            return m
+    return ids[0] if ids else None
+
+
 def _headers(p):
     h = {"Content-Type": "application/json"}
     if p["key"]:
@@ -132,14 +162,10 @@ def status(deep=False):
         item = {"name": p["name"], "host": p["base"].split("/")[2], "model": p["model"], "http": code}
         if deep:
             # Один короткий ответ модели: проверяет ключ, модель и формат запроса целиком
-            try:
-                r = requests.post(p["base"] + "/chat/completions", headers=_headers(p), timeout=20, json={
-                    "model": p["model"], "max_tokens": 5,
-                    "messages": [{"role": "user", "content": "Ответь одним словом: привет"}]})
-                r.raise_for_status()
-                item["chat"] = "ok"
-            except requests.RequestException as e:
-                item["chat"] = _error_detail(e) or type(e).__name__
+            text, used = ask_model("Ты помощник. Ответь одним словом.", [{"role": "user", "content": "Скажи: привет"}])
+            item["chat"] = "ok" if text else "error (подробности в логах)"
+            item["answered_by"] = used
+            item["available"] = available_models(p)[:12]
         out.append(item)
     return out
 
@@ -153,15 +179,25 @@ def ask_model(system_prompt, history):
     """history: список {'role', 'content'}. Возвращает (текст, id модели) или (None, '') при ошибке."""
     messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
     for p in providers():
-        payload = {"model": p["model"], "messages": messages, "max_tokens": 1200, "temperature": 0.4}
+        model = cache.get("viggo:model-override:" + p["base"]) or p["model"]
+        payload = {"model": model, "messages": messages, "max_tokens": 1500, "temperature": 0.4}
         try:
             r = requests.post(p["base"] + "/chat/completions", json=payload,
                               headers=_headers(p), timeout=settings.MODEL_TIMEOUT)
+            if r.status_code == 404 and "model" in r.text:
+                # Модели нет у провайдера: выбираем доступную, запоминаем на час и повторяем
+                alt = pick_model(p)
+                if alt and alt != model:
+                    log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
+                    cache.set("viggo:model-override:" + p["base"], alt, 3600)
+                    payload["model"] = model = alt
+                    r = requests.post(p["base"] + "/chat/completions", json=payload,
+                                      headers=_headers(p), timeout=settings.MODEL_TIMEOUT)
             r.raise_for_status()
             text = clean_reply(r.json()["choices"][0]["message"]["content"])
             if text:
                 cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
-                return text, p["model"]
+                return text, model
         except (requests.RequestException, KeyError, IndexError, ValueError, TypeError) as e:
             # В лог не попадают ключи и текст сообщений — только провайдер, код и причина от провайдера
             log.warning("Провайдер %s не ответил: %s %s", p["name"], type(e).__name__, _error_detail(e))

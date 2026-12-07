@@ -1,9 +1,13 @@
-{% extends "base.html" %}
+{% extends "v2/base.html" %}
+{% load static %}
 {% block title %}Помощь · Viggo{% endblock %}
-{% block content %}
-<main class="page">
-  <div class="wrap narrow">
-    <h1 class="h1">Помощь</h1>
+{% block description %}Ответы на частые вопросы о Viggo: память, приложение, безопасность и данные.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+{% include "v2/_nav.html" %}
+<main id="main" class="page">
+  <div class="container page-narrow">
+    <h1 class="page-title">Помощь</h1>
     <p class="lead left">Ответы на частые вопросы. Не нашёл свой? Напиши нам в <a href="https://t.me/Mansch1k">Telegram</a>.</p>
 
     <h2 class="h3 faq-group">Начало</h2>
@@ -11,7 +15,7 @@
       <details><summary>Что такое Viggo?</summary><p>Viggo — ИИ-наставник для учёбы. Он объясняет темы по шагам, даёт задачи для проверки и подстраивается под твой уровень. В основе — небольшая открытая модель, которую мы дообучаем на проверенных учебных задачах.</p></details>
       <details><summary>Каким предметам он учит?</summary><p>Лучше всего Viggo знает программирование и базы данных (SQL). С математикой, языками и другими предметами он тоже помогает, но пока на базовом уровне. С каждой версией модели список растёт.</p></details>
       <details><summary>Как задать вопрос, чтобы получить лучший ответ?</summary><p>Пиши, что именно непонятно и что ты уже пробовал. Например: «Не понимаю, зачем нужен GROUP BY, вот мой запрос…». Если решаешь задачу сам, попроси подсказку вместо готового ответа.</p></details>
-      <details><summary>Почему ответ «демо»?</summary><p>Значит, сервер модели сейчас выключен. Диалоги и память всё равно сохраняются, а когда модель снова в сети, Viggo ответит по-настоящему.</p></details>
+      <details><summary>Почему ответ помечен «Демо»?</summary><p>Значит, сервер модели сейчас выключен. Диалоги и память всё равно сохраняются, а когда модель снова в сети, Viggo ответит по-настоящему.</p></details>
     </div>
 
     <h2 class="h3 faq-group">Память</h2>
@@ -31,4 +35,5 @@
     </div>
   </div>
 </main>
+{% include "v2/_footer.html" %}
 {% endblock %}
