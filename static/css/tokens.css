@@ -1,0 +1,117 @@
+/* Viggo Design System — токены.
+   Идея: «грифельная доска и маркер». Спокойная сланцевая основа, мел для текста
+   и один тёплый маркерный жёлтый — им Viggo «выделяет» главное: фокус, прогресс, память.
+   Тема по умолчанию тёмная; светлая включается data-theme="light" на <html>. */
+
+:root {
+  /* Палитра */
+  --slate-950: #0E1319;
+  --slate-900: #141A22;
+  --slate-850: #1A212B;
+  --slate-800: #212A36;
+  --slate-700: #2C3745;
+  --slate-600: #3B4859;
+  --slate-400: #8593A6;
+  --slate-300: #A9B4C3;
+  --chalk: #EEF1F5;
+  --marker: #F5C84B;        /* маркер: главный акцент */
+  --marker-strong: #FFD666;
+  --marker-ink: #2A2005;    /* текст на маркере */
+  --ink-blue: #7FA7FF;      /* вторичный: ссылки и ответы Viggo */
+  --success: #5FD3A0;
+  --danger: #FF7A7A;
+  --warning: #FFB547;
+
+  /* Семантика (тёмная тема) */
+  --bg: var(--slate-950);
+  --surface-1: var(--slate-900);
+  --surface-2: var(--slate-850);
+  --surface-3: var(--slate-800);
+  --border: var(--slate-700);
+  --border-strong: var(--slate-600);
+  --text: var(--chalk);
+  --text-muted: var(--slate-300);
+  --text-faint: var(--slate-400);
+  --accent: var(--marker);
+  --accent-hover: var(--marker-strong);
+  --accent-ink: var(--marker-ink);
+  --accent-soft: rgba(245, 200, 75, .14);
+  --link: var(--ink-blue);
+  --focus-ring: 0 0 0 3px rgba(245, 200, 75, .55);
+  --overlay: rgba(6, 9, 13, .72);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, .5);
+
+  /* Типографика: Manrope — заголовки, Inter — текст и интерфейс */
+  --font-display: "Manrope", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  /* Шкала 1.25 от 16px, крупные размеры текучие */
+  --text-xs: .75rem;      /* 12 */
+  --text-sm: .875rem;     /* 14 */
+  --text-md: 1rem;        /* 16 */
+  --text-lg: 1.25rem;     /* 20 */
+  --text-xl: 1.5625rem;   /* 25 */
+  --text-2xl: clamp(1.75rem, 1.2rem + 2vw, 2.44rem);
+  --text-3xl: clamp(2.2rem, 1.3rem + 3.6vw, 3.8rem);
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.6;
+  --measure: 68ch;
+
+  /* Отступы: шаг 4px */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px; --space-20: 80px; --space-24: 96px;
+
+  /* Скругления по уровню: мелочь — мельче, контейнеры — крупнее */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --container: 1180px;
+  --tap: 44px;
+
+  /* Движение */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 360ms;
+
+  --z-nav: 30; --z-drawer: 40; --z-modal: 60; --z-toast: 80; --z-tooltip: 90;
+  color-scheme: dark;
+}
+
+/* Светлая тема: бумага и графит */
+:root[data-theme="light"] {
+  --bg: #F6F7F9;
+  --surface-1: #FFFFFF;
+  --surface-2: #F0F2F5;
+  --surface-3: #E6E9EE;
+  --border: #DCE1E8;
+  --border-strong: #C5CCD6;
+  --text: #121821;
+  --text-muted: #4A5566;
+  --text-faint: #6B7687;
+  --accent: #E8B323;
+  --accent-hover: #D9A410;
+  --accent-ink: #231A02;
+  --accent-soft: rgba(232, 179, 35, .16);
+  --link: #2F5FD0;
+  --danger: #C93434;
+  --success: #1E9E6A;
+  --focus-ring: 0 0 0 3px rgba(47, 95, 208, .45);
+  --overlay: rgba(18, 24, 33, .45);
+  --shadow-sm: 0 1px 2px rgba(18, 24, 33, .08);
+  --shadow-md: 0 8px 24px rgba(18, 24, 33, .08);
+  --shadow-lg: 0 24px 64px rgba(18, 24, 33, .14);
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
+}

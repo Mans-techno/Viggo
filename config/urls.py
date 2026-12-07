@@ -15,6 +15,7 @@ urlpatterns = [
     path("settings/", pages.settings_page, name="settings"),
     path("help/", pages.help_page, name="help"),
     path("robots.txt", pages.robots_txt),
+    path("ui/", pages.ui_kit),
 ]
 
 handler404 = "pages.views.not_found"

@@ -1,0 +1,29 @@
+/* Только для служебной страницы /ui/ */
+.kit { padding-block: var(--space-12) var(--space-24); }
+.kit-intro { display: grid; gap: var(--space-3); margin-bottom: var(--space-12); }
+.kit-section { display: grid; gap: var(--space-6); padding-block: var(--space-12); border-top: 1px solid var(--border); }
+.kit-grid { display: grid; gap: var(--space-5); }
+.kit-row { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-4); align-items: center; }
+.kit-label { color: var(--text-faint); font-size: var(--text-sm); }
+.kit-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.kit-span { grid-column: 1 / -1; }
+.kit-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.kit-cards .card { display: grid; gap: var(--space-4); align-content: start; }
+.kit-card-top { justify-content: space-between; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
+.swatch { height: 84px; border-radius: var(--radius-md); background: var(--c); border: 1px solid var(--border); display: flex; align-items: flex-end; padding: var(--space-2) var(--space-3); }
+.swatch span { font: 500 var(--text-xs)/1 var(--font-mono); background: var(--surface-1); color: var(--text-muted); padding: 4px 6px; border-radius: var(--radius-xs); }
+.type-scale { display: grid; gap: var(--space-4); }
+.tabs-demo { display: grid; gap: var(--space-4); max-width: 480px; }
+@media (max-width: 760px) {
+  .kit-row { grid-template-columns: 1fr; gap: var(--space-2); }
+  .kit-columns, .kit-cards { grid-template-columns: minmax(0, 1fr); }
+}
+.sw-bg { --c: var(--bg); }
+.sw-surface-1 { --c: var(--surface-1); }
+.sw-surface-2 { --c: var(--surface-2); }
+.sw-surface-3 { --c: var(--surface-3); }
+.sw-accent { --c: var(--accent); }
+.sw-link { --c: var(--link); }
+.sw-success { --c: var(--success); }
+.sw-danger { --c: var(--danger); }

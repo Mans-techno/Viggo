@@ -271,3 +271,13 @@ def test_manual_facts_survive_memory_overflow(monkeypatch):
 def test_robots_txt():
     r = Client().get("/robots.txt")
     assert r.status_code == 200 and "Disallow: /api/" in r.content.decode()
+
+
+def test_ui_kit_only_for_staff():
+    from accounts.models import User
+    assert Client().get("/ui/").status_code == 404
+    c = client(); register(c, "staff@example.com")
+    assert c.get("/ui/").status_code == 404
+    User.objects.filter(email="staff@example.com").update(is_staff=True)
+    r = c.get("/ui/")
+    assert r.status_code == 200 and "Design System" in r.content.decode()
