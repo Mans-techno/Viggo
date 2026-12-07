@@ -54,24 +54,22 @@ python manage.py runserver
 ```
 Открой http://127.0.0.1:8000. Тесты: `pytest`.
 
-## Запуск в интернете (Render, бесплатно)
+## Запуск в интернете (Vercel)
 
-Vercel не подходит: Django нужен постоянный сервер и база данных. У Render есть бесплатный тариф с PostgreSQL.
+Сайт живёт на Vercel: каждый push в `main` выкладывается автоматически.
 
-1. Залей проект на GitHub.
-2. render.com → New → **Blueprint** → выбери репозиторий. `render.yaml` сам создаст сайт и базу, а секретные ключи сгенерирует.
-3. Если адрес получится не `viggo.onrender.com`, поправь `ALLOWED_HOSTS` и `CSRF_TRUSTED_ORIGINS` в Environment.
-4. Путь к админке смотри в переменной `ADMIN_PATH`.
-
-На бесплатном тарифе сайт засыпает после 15 минут без посетителей, первое открытие занимает около минуты. Бесплатная база Render работает ограниченное время: проверь их текущие условия.
+1. **База обязательна.** Vercel → проект → Storage → Create Database → Neon (Free) → подключить к проекту. Переменная `DATABASE_URL` появится сама, миграции применяются при сборке (`build_vercel.py`). Без базы сайт работает на временной SQLite: аккаунты теряются.
+2. Переменные окружения: `SECRET_KEY`, `JWT_SIGNING_KEY`, `ADMIN_PATH`, `MODEL_NAME`, `MODEL_VERSION` и модель (ниже). Необязательно: `REDIS_URL` — общие лимиты запросов.
+3. На своём сервере вместо Vercel: `pip install -r requirements.txt`, `gunicorn config.wsgi`, Postgres в `DATABASE_URL`.
 
 ## Подключение модели
 
-1. Открой `server/viggo_server_colab.ipynb` в Colab, включи T4 GPU, впиши свой адаптер в `ADAPTER`.
-2. «Выполнить все». В шаге 5 появятся `MODEL_API_URL` и `MODEL_API_KEY`.
-3. Впиши их в Render → Environment и нажми Save (сайт перезапустится).
+Подходит любой OpenAI-совместимый API (см. `.env.example`):
 
-Пока модель не подключена, чат работает в демо-режиме: диалоги и память сохраняются.
+- **Сейчас — Groq:** `MODEL_API_URL=https://api.groq.com/openai/v1`, `MODEL_ID=llama-3.3-70b-versatile`, `MODEL_API_KEY` — ключ из console.groq.com.
+- **Своя модель:** `server/viggo_server_colab.ipynb` в Colab выдаёт адрес и ключ. Поставь её основной, а Groq перенеси в `FALLBACK_API_URL` / `FALLBACK_API_KEY` / `FALLBACK_MODEL_ID` — он ответит, если своя модель не в сети.
+
+Пока модель не настроена, чат работает в демо-режиме: диалоги и память сохраняются, демо-ответы в контекст модели не попадают.
 
 ## Новая версия модели
 Обучил и загрузил адаптер → поменяй `ADAPTER` в Colab-ноутбуке и `MODEL_VERSION` в переменных окружения.
