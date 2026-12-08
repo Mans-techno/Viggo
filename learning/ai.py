@@ -1,7 +1,11 @@
 """Связь с моделью, системная подсказка и автоматическая память."""
+import asyncio
 import json
 import logging
 import re
+
+import httpx
+from asgiref.sync import sync_to_async
 
 import requests
 from django.conf import settings
@@ -86,6 +90,7 @@ def providers():
 
 # Если указанной модели у провайдера нет (их иногда снимают), берём первую доступную из списка
 PREFERRED_MODELS = [
+    "openai/gpt-oss-20b",
     "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct",
     "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant",
 ]
@@ -300,49 +305,95 @@ class ThinkFilter:
         return rest
 
 
-def stream_model(system_prompt, history, result):
-    """Отдаёт ответ модели по кусочкам по мере генерации.
+_client, _client_loop = None, None
 
-    result — словарь, куда в конце пишется {'model': id} (пусто, если ни один провайдер не ответил).
-    Если провайдер падает до первого кусочка, пробуем следующий; если посреди ответа — останавливаемся.
+
+def _async_client():
+    """Один общий асинхронный клиент на цикл событий: соединения к провайдеру переиспользуются."""
+    global _client, _client_loop
+    loop = asyncio.get_running_loop()
+    if _client is None or _client.is_closed or _client_loop is not loop:
+        _client_loop = loop
+        _client = httpx.AsyncClient(timeout=httpx.Timeout(settings.MODEL_TIMEOUT, connect=5.0),
+                                    limits=httpx.Limits(max_connections=100, max_keepalive_connections=20))
+    return _client
+
+
+async def astream_model(system_prompt, history, result):
+    """Асинхронно отдаёт ответ модели по кусочкам.
+
+    Пока один ученик ждёт ответа, тот же сервер обслуживает остальных: ожидание модели
+    не занимает поток. result — словарь, куда в конце пишется {'model': id}
+    (пусто, если ни один провайдер не ответил). Если провайдер падает до первого кусочка,
+    пробуем следующий; если посреди ответа — останавливаемся.
     """
     messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
+    client = _async_client()
     for p in providers():
-        sent = False
+        sent, model = False, p["model"]
         try:
-            r, model = _open(p, messages, history, stream=True)
-            think = ThinkFilter()
-            with r:
-                for line in r.iter_lines(decode_unicode=False):
-                    if not line or not line.startswith(b"data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == b"[DONE]":
-                        break
-                    chunk = json.loads(data)
-                    choices = chunk.get("choices") or []
-                    delta = (choices[0].get("delta") or {}).get("content") if choices else None
-                    if delta:
-                        text = think.feed(delta)
-                        if text:
-                            sent = True
-                            yield text
-            tail = think.flush()
-            if tail:
-                sent = True
-                yield tail
+            model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
+            strip_reasoning = switched = False
+            while True:
+                payload = build_payload(model, messages, history, stream=True)
+                if strip_reasoning:  # провайдер не знает параметров рассуждения
+                    payload.pop("reasoning_effort", None)
+                    payload.pop("include_reasoning", None)
+                async with client.stream("POST", p["base"] + "/chat/completions", json=payload, headers=_headers(p)) as r:
+                    if r.status_code >= 400:
+                        body = (await r.aread()).decode("utf-8", "replace")
+                        if r.status_code == 404 and "model" in body and not switched:
+                            switched = True
+                            alt = await sync_to_async(pick_model)(p)
+                            if alt and alt != model:
+                                log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
+                                await sync_to_async(cache.set)("viggo:model-override:" + p["base"], alt, 3600)
+                                model = alt
+                                continue
+                        if r.status_code == 400 and "reasoning" in body and not strip_reasoning:
+                            strip_reasoning = True
+                            continue
+                        raise httpx.HTTPStatusError(f"HTTP {r.status_code} {_provider_code(body)}", request=r.request, response=r)
+                    think = ThinkFilter()
+                    async for line in r.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        chunk = json.loads(data)
+                        choices = chunk.get("choices") or []
+                        delta = (choices[0].get("delta") or {}).get("content") if choices else None
+                        if delta:
+                            text = think.feed(delta)
+                            if text:
+                                sent = True
+                                yield text
+                    tail = think.flush()
+                    if tail:
+                        sent = True
+                        yield tail
+                break
             if sent:
-                cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
+                await sync_to_async(cache.set)(STATUS_CACHE_KEY, True, STATUS_TTL)
                 result["model"] = model
                 return
-        except (requests.RequestException, KeyError, IndexError, ValueError, TypeError) as e:
-            log.warning("Провайдер %s не ответил (поток): %s %s", p["name"], type(e).__name__, _error_detail(e))
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
+            log.warning("Провайдер %s не ответил (поток): %s %s", p["name"], type(e).__name__, str(e)[:120])
             if sent:
                 result["model"] = model
                 result["cut"] = True
                 return
     if is_configured():
-        cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
+        await sync_to_async(cache.set)(STATUS_CACHE_KEY, False, STATUS_TTL)
+
+
+def _provider_code(body):
+    try:
+        err = json.loads(body).get("error") or {}
+        return str(err.get("code") or err.get("type") or "")[:60]
+    except (ValueError, AttributeError):
+        return ""
 
 
 # ---------- Автопамять: простые правила, без отправки данных куда-либо ----------

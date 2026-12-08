@@ -1,6 +1,8 @@
 import json
 import logging
 
+from asgiref.sync import sync_to_async
+
 from django.conf import settings
 from django.db import transaction
 from django.http import StreamingHttpResponse
@@ -138,15 +140,7 @@ def stream_answer(conv, user, user_msg, learned):
     def line(obj):
         return (json.dumps(obj, ensure_ascii=False) + "\n").encode()
 
-    def events():
-        yield line({"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned})
-        parts, result = [], {}
-        try:
-            for piece in ai.stream_model(system, history, result):
-                parts.append(piece)
-                yield line({"type": "delta", "text": piece})
-        except Exception:  # клиент оборвал соединение или неожиданная ошибка — сохраняем то, что есть
-            log.exception("Поток ответа прервался")
+    def save(parts, result):
         reply = ai.clean_reply("".join(parts))
         demo = not reply
         if demo:
@@ -156,7 +150,20 @@ def stream_answer(conv, user, user_msg, learned):
         msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
                                      is_demo=demo, model=result.get("model", ""))
         conv.save(update_fields=["title", "subject", "updated_at"])
-        yield line({"type": "done", **reply_payload(conv, user_msg, msg, learned)})
+        return reply_payload(conv, user_msg, msg, learned)
+
+    async def events():
+        # Асинхронно: пока модель пишет ответ одному ученику, сервер отвечает другим
+        yield line({"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned})
+        parts, result = [], {}
+        try:
+            async for piece in ai.astream_model(system, history, result):
+                parts.append(piece)
+                yield line({"type": "delta", "text": piece})
+        except Exception:  # неожиданная ошибка посреди ответа — сохраняем то, что есть
+            log.exception("Поток ответа прервался")
+        payload = await sync_to_async(save)(parts, result)
+        yield line({"type": "done", **payload})
 
     resp = StreamingHttpResponse(events(), content_type="application/x-ndjson; charset=utf-8", status=201)
     resp["Cache-Control"] = "no-cache, no-transform"

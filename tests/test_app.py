@@ -472,52 +472,88 @@ def test_regenerate_replaces_last_answer():
 
 
 # ---------- Потоковые ответы и скорость модели ----------
-class FakeStream(FakeResp):
-    def __init__(self, pieces):
-        super().__init__(200)
-        self.lines = [b"data: " + __import__("json").dumps({"choices": [{"delta": {"content": p}}]}).encode() for p in pieces]
-        self.lines.append(b"data: [DONE]")
+def sse(pieces):
+    body = b"".join(b"data: " + json.dumps({"choices": [{"delta": {"content": p}}]}).encode() + b"\n\n" for p in pieces)
+    return body + b"data: [DONE]\n\n"
 
-    def iter_lines(self, **kw):
-        return iter(self.lines)
 
-    def __enter__(self):
-        return self
+def mock_stream(monkeypatch, handler):
+    import httpx
+    from learning import ai
+    monkeypatch.setattr(ai, "_async_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
-    def __exit__(self, *a):
-        return False
+
+def read_events(r):
+    assert r.is_async  # ответ отдаётся асинхронным потоком
+    return [json.loads(line) for line in b"".join(r).decode().splitlines()]
 
 
 def test_streamed_answer_arrives_in_pieces_and_is_saved(settings, monkeypatch):
-    from learning import ai
-    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-120b"
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
     sent = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None, stream=False, **kw):
-        sent.update(json)
-        return FakeStream(["<thi", "nk>скрыто</think>При", "вет, ", "**Амин**!"])
+    def handler(request):
+        sent.update(json.loads(request.content))
+        return httpx.Response(200, content=sse(["<thi", "nk>скрыто</think>При", "вет, ", "**Амин**!"]))
 
-    monkeypatch.setattr(ai.requests, "post", fake_post)
+    mock_stream(monkeypatch, handler)
     c = client(); register(c)
     conv = post(c, "/api/conversations/").json()["conversation"]
     r = post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет", "client_id": "stream-1234"})
     assert r.status_code == 201 and "ndjson" in r["Content-Type"]
-    events = [json.loads(line) for line in b"".join(r.streaming_content).decode().splitlines()]
+    events = read_events(r)
     assert events[0]["type"] == "start" and events[-1]["type"] == "done"
     text = "".join(e["text"] for e in events if e["type"] == "delta")
     assert text == "Привет, **Амин**!"  # рассуждения <think> вырезаны даже разрезанные по кусочкам
     done = events[-1]
     assert done["assistant_message"]["content"] == "Привет, **Амин**!" and done["demo"] is False
     assert sent["stream"] is True and sent["reasoning_effort"] == "low" and sent["include_reasoning"] is False
+    assert sent["model"] == "openai/gpt-oss-20b"
     msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant"]
+
+
+def test_stream_retries_without_reasoning_params(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        calls.append(body)
+        if "reasoning_effort" in body:
+            return httpx.Response(400, json={"error": {"message": "unknown field reasoning_effort"}})
+        return httpx.Response(200, content=sse(["Ок"]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    events = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"}))
+    assert events[-1]["assistant_message"]["content"] == "Ок" and len(calls) == 2
+
+
+def test_stream_falls_back_to_second_provider(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.one.com/v1", "openai/gpt-oss-20b"
+    settings.FALLBACK_API_URL, settings.FALLBACK_API_KEY, settings.FALLBACK_MODEL_ID = "https://api.two.com/v1", "k", "openai/gpt-oss-120b"
+
+    def handler(request):
+        if request.url.host == "api.one.com":
+            return httpx.Response(429, json={"error": {"code": "rate_limit_exceeded"}})
+        return httpx.Response(200, content=sse(["Запасной ", "ответ"]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    done = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"}))[-1]
+    assert done["assistant_message"]["content"] == "Запасной ответ" and done["demo"] is False
 
 
 def test_stream_without_model_gives_demo():
     c = client(); register(c)
     conv = post(c, "/api/conversations/").json()["conversation"]
-    r = post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"})
-    events = [json.loads(line) for line in b"".join(r.streaming_content).decode().splitlines()]
+    events = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"}))
     assert events[-1]["type"] == "done" and events[-1]["demo"] is True
 
 
