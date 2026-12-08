@@ -1,0 +1,256 @@
+/* Приложение Viggo: экраны входа, чата и настроек.
+   Переходы между экранами — через #адрес, поэтому кнопка «Назад» на Android работает как ожидается. */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var UI = window.ViggoUI;
+  var USER_KEY = 'viggo:user';
+  var me = null;
+  var chatStarted = false;
+
+  function cachedUser() { try { return JSON.parse(localStorage.getItem(USER_KEY)) || null; } catch (e) { return null; } }
+  function setUser(u) {
+    me = u;
+    try { if (u) localStorage.setItem(USER_KEY, JSON.stringify(u)); else localStorage.removeItem(USER_KEY); } catch (e) { /* без хранилища */ }
+    if (!u) return;
+    dispatchEvent(new CustomEvent('viggo:user', { detail: u }));
+    $('me-name').textContent = u.name || '';
+    $('me-email').textContent = u.email || '';
+    $('me-initial').textContent = (u.name || 'V').charAt(0).toUpperCase();
+    $('acc-email').textContent = 'Ты вошёл как ' + u.email;
+  }
+
+  function show(name) {
+    ['auth', 'chat', 'settings'].forEach(function (s) { $('screen-' + s).hidden = s !== name; });
+    $('boot').hidden = true;
+    document.body.classList.toggle('chat-page', name !== 'auth');
+  }
+
+  /* ---------- Маршруты ---------- */
+  function route() {
+    if (!Viggo.hasSession()) { show('auth'); return; }
+    var h = location.hash.replace(/^#\/?/, '');
+    if (h.indexOf('settings') === 0) {
+      show('settings');
+      selectTab(h.split('/')[1] || 'profile');
+      fillSettings();
+      return;
+    }
+    show('chat');
+    if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
+  }
+  addEventListener('hashchange', route);
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (!go) return;
+    var to = go.getAttribute('data-go');
+    if (to === 'chat' && history.length > 1 && location.hash) { history.back(); return; }
+    location.hash = to === 'chat' ? '' : to;
+  });
+
+  Viggo.onSessionEnd(function () {
+    setUser(null);
+    try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ }
+    // Чистый старт: состояние чата прошлого пользователя не остаётся в памяти
+    location.replace(location.pathname);
+  });
+
+  /* ---------- Вход и регистрация ---------- */
+  var mode = 'login';
+  var form = $('auth-form'), pass = $('password');
+  function setMode(m) {
+    mode = m;
+    var reg = m === 'register';
+    $('mode-login').setAttribute('aria-pressed', String(!reg));
+    $('mode-register').setAttribute('aria-pressed', String(reg));
+    $('auth-title').textContent = reg ? 'Создай аккаунт' : 'С возвращением';
+    $('auth-sub').textContent = reg ? 'Viggo запомнит твой уровень и цели и будет объяснять под тебя.' : 'Продолжи учёбу с того места, где остановился.';
+    $('name-field').hidden = !reg;
+    $('strength').hidden = !reg; $('strength-text').hidden = !reg;
+    $('submit-text').textContent = reg ? 'Создать аккаунт' : 'Войти';
+    $('foot-login').hidden = reg; $('foot-register').hidden = !reg;
+    pass.setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+    $('form-error').hidden = true;
+    Viggo.showFieldErrors(form, {});
+  }
+  $('mode-login').addEventListener('click', function () { setMode('login'); });
+  $('mode-register').addEventListener('click', function () { setMode('register'); $('name').focus(); });
+
+  $('pass-toggle').addEventListener('click', function () {
+    var showPass = pass.type === 'password';
+    pass.type = showPass ? 'text' : 'password';
+    this.setAttribute('aria-pressed', String(showPass));
+    this.setAttribute('aria-label', showPass ? 'Скрыть пароль' : 'Показать пароль');
+  });
+
+  var bar = $('strength-bar'), txt = $('strength-text');
+  pass.addEventListener('input', function () {
+    if (mode !== 'register') return;
+    var v = pass.value, score = 0;
+    if (v.length >= 8) score++; if (v.length >= 12) score++;
+    if (/[a-zа-я]/.test(v) && /[A-ZА-Я]/.test(v)) score++;
+    if (/\d/.test(v)) score++; if (/[^\w\s]/.test(v)) score++;
+    var levels = [['0%', 'var(--danger)', 'Минимум 8 символов. Не только цифры и не слишком простой.'],
+      ['25%', 'var(--danger)', 'Слабый пароль'], ['50%', '#FBBF24', 'Средний пароль'],
+      ['75%', '#FBBF24', 'Хороший пароль'], ['100%', 'var(--accent)', 'Надёжный пароль']];
+    var l = levels[v ? Math.min(4, Math.max(1, score)) : 0];
+    bar.style.setProperty('width', l[0]); bar.style.setProperty('background', l[1]); txt.textContent = l[2];
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('form-error'); err.hidden = true;
+    var data = { email: $('email').value.trim(), password: pass.value };
+    if (mode === 'register') data.name = $('name').value.trim();
+    var local = {};
+    if (mode === 'register' && data.name.length < 2) local.name = 'Напиши имя';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) local.email = 'Проверь email';
+    if (data.password.length < (mode === 'register' ? 8 : 1)) local.password = mode === 'register' ? 'Минимум 8 символов' : 'Введи пароль';
+    if (Object.keys(local).length) { Viggo.showFieldErrors(form, { fields: local }); return; }
+
+    var btn = $('submit');
+    UI.busy(btn, true);
+    Viggo.signIn(mode, data).then(function (r) {
+      if (r.ok) {
+        setUser(r.data.user);
+        pass.value = '';
+        location.hash = '';
+        UI.busy(btn, false);
+        route();
+        return;
+      }
+      UI.busy(btn, false);
+      if (!Viggo.showFieldErrors(form, r.data)) { err.textContent = r.data.error || 'Не получилось. Попробуй ещё раз.'; err.hidden = false; }
+    });
+  });
+
+  // «Условия» и «Конфиденциальность» — внутри приложения, без сайта
+  document.querySelectorAll('[data-doc]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = b.getAttribute('data-doc');
+      UI.openModal('doc-dlg', b);
+      $('doc-title').textContent = d === 'terms' ? 'Условия использования' : 'Конфиденциальность';
+      $('doc-text').textContent = $('doc-' + d).querySelector('p').textContent;
+    });
+  });
+
+  /* ---------- Настройки ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
+  function selectTab(name) {
+    var tab = $('tab-' + name) || tabs[0];
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { history.replaceState(null, '', '#settings/' + t.id.replace('tab-', '')); selectTab(t.id.replace('tab-', '')); });
+    t.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      var n = tabs[(i + d + tabs.length) % tabs.length]; n.click(); n.focus();
+    });
+  });
+
+  function segValue(field) {
+    var on = document.querySelector('[data-field="' + field + '"] [aria-pressed="true"]');
+    return on ? on.getAttribute('data-value') : undefined;
+  }
+  function segSet(group, value) {
+    group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === value)); });
+  }
+  document.querySelectorAll('.segmented[data-field]').forEach(function (g) {
+    g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) segSet(g, b.getAttribute('data-value')); });
+  });
+
+  function fillForm(u) {
+    $('s-name').value = u.name || '';
+    $('s-goals').value = u.goals || '';
+    $('s-auto').checked = !!u.auto_memory;
+    document.querySelectorAll('.segmented[data-field]').forEach(function (g) { segSet(g, u[g.getAttribute('data-field')]); });
+  }
+  function fillSettings() {
+    if (me) fillForm(me);
+    Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) { setUser(r.data.user); fillForm(r.data.user); } });
+  }
+
+  $('profile-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this, btn = $('profile-save');
+    var body = { name: $('s-name').value.trim(), goals: $('s-goals').value.trim(), auto_memory: $('s-auto').checked,
+      level: segValue('level'), answer_style: segValue('answer_style'), language: segValue('language') };
+    UI.busy(btn, true);
+    Viggo.patch('/api/auth/me/', body).then(function (r) {
+      UI.busy(btn, false);
+      if (r.ok) { setUser(r.data.user); Viggo.showFieldErrors(f, {}); Viggo.toast('Настройки сохранены', 'success'); }
+      else if (!Viggo.showFieldErrors(f, r.data, { name: 's-name' })) Viggo.toast(r.data.error || 'Не удалось сохранить', 'error');
+    });
+  });
+
+  function markTheme() {
+    var t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-set') === t)); });
+  }
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { UI.setTheme(b.getAttribute('data-theme-set')); markTheme(); });
+  });
+  markTheme();
+
+  $('password-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    Viggo.post('/api/auth/password/', { current_password: $('p-current').value, new_password: $('p-new').value }).then(function (r) {
+      if (r.ok) {
+        if (r.data.access) Viggo.setTokens(r.data.access, r.data.refresh);
+        f.reset(); Viggo.showFieldErrors(f, {});
+        Viggo.toast('Пароль изменён. Другие устройства вышли из аккаунта.', 'success');
+      } else if (!Viggo.showFieldErrors(f, r.data, { current_password: 'p-current', new_password: 'p-new' })) Viggo.toast(r.data.error || 'Не удалось сменить пароль', 'error');
+    });
+  });
+  $('logout-btn').addEventListener('click', function () { Viggo.logout(); });
+
+  var pending = null;
+  function confirmThen(title, text, okText, fn, from) {
+    $('confirm-title').textContent = title; $('confirm-text').textContent = text; $('confirm-ok').textContent = okText;
+    pending = fn; UI.openModal('confirm-dlg', from);
+  }
+  $('confirm-ok').addEventListener('click', function () { $('confirm-dlg').close(); if (pending) pending(); pending = null; });
+  $('clear-memory').addEventListener('click', function () {
+    confirmThen('Очистить память?', 'Viggo забудет всё, что знает о тебе. Диалоги останутся.', 'Очистить', function () {
+      Viggo.del('/api/memory/').then(function (r) { Viggo.toast(r.ok ? 'Память очищена' : (r.data.error || 'Не удалось очистить'), r.ok ? 'success' : 'error'); });
+    }, this);
+  });
+  $('clear-history').addEventListener('click', function () {
+    confirmThen('Удалить все диалоги?', 'Все диалоги удалятся навсегда.', 'Удалить диалоги', function () {
+      Viggo.del('/api/history/').then(function (r) {
+        if (!r.ok) { Viggo.toast(r.data.error || 'Не удалось удалить', 'error'); return; }
+        try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ }
+        Viggo.toast('Диалоги удалены', 'success');
+        if (chatStarted) { location.hash = '#settings/data'; location.reload(); }
+      });
+    }, this);
+  });
+  $('delete-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this, pwd = $('d-pass').value;
+    if (!pwd) { Viggo.showFieldErrors(f, { fields: { 'd-pass': 'Введи пароль' } }); return; }
+    confirmThen('Удалить аккаунт навсегда?', 'Аккаунт, диалоги и память исчезнут. Вернуть их будет нельзя.', 'Удалить аккаунт', function () {
+      Viggo.post('/api/auth/delete/', { password: pwd }).then(function (r) {
+        if (r.ok) { Viggo.setTokens(null); location.replace(location.pathname); }
+        else Viggo.showFieldErrors(f, { fields: { 'd-pass': r.data.error || 'Не удалось удалить' } });
+      });
+    }, f.querySelector('.btn-danger'));
+  });
+
+  $('app-version').textContent = 'Версия ' + window.VIGGO_CONFIG.version;
+
+  /* ---------- Старт ---------- */
+  setMode('login');
+  if (Viggo.hasSession()) {
+    setUser(cachedUser());
+    // Профиль обновляем в фоне; если сессия закончилась, onSessionEnd вернёт на вход
+    Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) setUser(r.data.user); });
+  }
+  route();
+})();

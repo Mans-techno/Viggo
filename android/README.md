@@ -1,9 +1,10 @@
 # Viggo для Android
 
-Trusted Web Activity: приложение открывает сайт Viggo во весь экран, без адресной строки.
-Собирается в GitHub Actions (`.github/workflows/apps.yml`) и публикуется в Releases.
+Обычное Android-приложение с WebView. Интерфейс (вход, чат, настройки) лежит **внутри APK**:
+он собирается из `client/` командой `python client/build.py` и подключается как assets.
+Сайт приложение не открывает, с сервером общается только через API по токенам.
 
+- Сборка и публикация — GitHub Actions (`.github/workflows/apps.yml`).
 - Ключ подписи — секреты `ANDROID_KEYSTORE_BASE64` и `ANDROID_KEYSTORE_PASSWORD`.
-- Отпечаток ключа указан в `ANDROID_CERT_SHA256` (config/settings.py) и отдаётся сайтом
-  в `/.well-known/assetlinks.json` — без этого Android покажет адресную строку.
-- Сменить адрес сайта: переменная `VIGGO_HOST` в workflow.
+- Адрес сервера API — переменная `VIGGO_API` в workflow. Сменился домен — поменяй её и
+  пересобери приложение.

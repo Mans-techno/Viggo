@@ -4,9 +4,26 @@
 (function () {
   'use strict';
 
+  // В приложении (window.VIGGO_APP) чат запускается после входа: ViggoChat.start(user).
+  // На сайте — сразу.
+  window.ViggoChat = { start: start };
+  if (!window.VIGGO_APP) document.addEventListener('DOMContentLoaded', function () { start(null); });
+
+  function start(me) {
   var $ = function (id) { return document.getElementById(id); };
   var root = $('chat');
   var LOGO = root.dataset.logo;
+  var APP = !!window.VIGGO_APP;
+  var userName = (me && me.name) || root.dataset.userName || '';
+  // Где открыт диалог: на сайте — в адресе, в приложении — в памяти устройства
+  function setUrl(id) {
+    if (APP) { try { id ? localStorage.setItem('viggo:conv', String(id)) : localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ } return; }
+    history.replaceState(null, '', id ? '/app/?c=' + id : '/app/');
+  }
+  function savedConv() {
+    if (!APP) return parseInt(new URLSearchParams(location.search).get('c'), 10) || null;
+    try { return parseInt(localStorage.getItem('viggo:conv'), 10) || null; } catch (e) { return null; }
+  }
   var UI = window.ViggoUI || {};
   var toast = function (t, k) { (UI.toast || Viggo.toast)(t, k === 'error' ? 'error' : (k || 'info')); };
 
@@ -119,7 +136,7 @@
     thread.textContent = '';
     var w = el('div', 'welcome');
     var img = el('img'); img.src = LOGO; img.alt = ''; w.appendChild(img);
-    var name = (root.dataset.userName || '').split(' ')[0];
+    var name = userName.split(' ')[0];
     w.appendChild(el('h1', null, name ? 'Привет, ' + name + '!' : 'Привет!'));
     w.appendChild(el('p', null, 'Спроси о любой теме — объясню по шагам, с примерами и кодом.'));
     var s = el('div', 'suggest');
@@ -200,7 +217,7 @@
     if (sending) return;
     activeId = id;
     renderConvs();
-    if (!id) { setTitle(''); welcome(); input.focus(); history.replaceState(null, '', '/app/'); return; }
+    if (!id) { setTitle(''); welcome(); input.focus(); setUrl(null); return; }
     thread.textContent = '';
     var sk = el('div', 'conv-skeleton');
     ['', ' w-85', ' w-60'].forEach(function (w) { sk.appendChild(el('span', 'skeleton skeleton-text' + w)); });
@@ -210,7 +227,7 @@
       if (!r.ok) { toast(r.data.error || 'Диалог не найден', 'error'); openConv(null); return; }
       thread.textContent = '';
       setTitle(r.data.conversation.title);
-      history.replaceState(null, '', '/app/?c=' + id);
+      setUrl(id);
       var msgs = r.data.messages || [];
       if (!msgs.length) { welcome(); return; }
       msgs.forEach(function (m) { thread.appendChild(m.role === 'user' ? userNode(m.content) : aiNode(m)); });
@@ -259,7 +276,7 @@
       if (!r.ok) throw new Error(r.data.error || 'Не удалось получить ответ');
       thread.appendChild(aiNode(r.data.assistant_message, true));
       learnedNote(r.data.learned);
-      if (r.data.conversation) { upsertConv(r.data.conversation); setTitle(r.data.conversation.title); history.replaceState(null, '', '/app/?c=' + activeId); }
+      if (r.data.conversation) { upsertConv(r.data.conversation); setTitle(r.data.conversation.title); setUrl(activeId); }
       markLast();
       toBottom(true);
     }).catch(function (e) {
@@ -310,7 +327,7 @@
       if (!r.ok) { toast(r.data.error || 'Не удалось переименовать', 'error'); return; }
       $('rename-dlg').close();
       upsertConv(r.data.conversation); setTitle(r.data.conversation.title);
-      toast('Диалог переименован', 'ok');
+      toast('Диалог переименован', 'success');
     });
   });
 
@@ -327,7 +344,7 @@
       $('delete-dlg').close();
       convs = convs.filter(function (x) { return x.id !== c.id; });
       if (activeId === c.id) openConv(null); else renderConvs();
-      toast('Диалог удалён', 'ok');
+      toast('Диалог удалён', 'success');
     });
   });
 
@@ -364,13 +381,16 @@
   $('open-memory').addEventListener('click', function () { closeSide(); UI.openModal('memory-dlg', $('open-memory')); });
   $('panel-memory').addEventListener('click', function () { UI.openModal('memory-dlg', $('panel-memory')); });
 
-  Viggo.get('/api/auth/me/').then(function (r) {
-    if (!r.ok) return;
-    var u = r.data.user || {};
+  function fillPanel(u) {
+    if (!u) return;
     $('p-level').textContent = LEVELS[u.level] || '—';
     $('p-style').textContent = STYLES[u.answer_style] || '—';
     $('p-goals').textContent = u.goals || 'Не указаны';
-  });
+  }
+  fillPanel(me);
+  // Приложение сообщает об изменённом профиле (после сохранения настроек)
+  addEventListener('viggo:user', function (e) { fillPanel(e.detail); });
+  Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) fillPanel(r.data.user); });
 
   // Правая панель: состояние запоминается в браузере
   var panel = $('panel'), pt = $('panel-toggle');
@@ -415,7 +435,8 @@
   $('logout').addEventListener('click', function () { Viggo.logout(); });
 
   /* ---------- Старт ---------- */
-  var startId = parseInt(new URLSearchParams(location.search).get('c'), 10) || null;
-  loadConvs().then(function () { openConv(startId); });
+  var startId = savedConv();
+  loadConvs().then(function () { openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null); });
   loadFacts();
+  }
 })();

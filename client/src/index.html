@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src __API__; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="theme-color" content="#0A0A0B">
+<title>Viggo</title>
+<link rel="icon" href="icons/icon-192.png">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/auth.css">
+<link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="chat-page">
+
+<div class="boot" id="boot" aria-label="Загрузка"><img src="icons/icon-192.png" alt=""></div>
+
+<!-- ================= Вход и регистрация ================= -->
+<main class="screen auth" id="screen-auth" hidden>
+  <div class="auth-panel">
+    <div class="auth-logo"><img src="icons/icon-192.png" alt="" width="64" height="64"></div>
+    <h1 class="auth-title" id="auth-title">С возвращением</h1>
+    <p class="auth-sub muted" id="auth-sub">Продолжи учёбу с того места, где остановился.</p>
+
+    <div class="auth-switch" role="group" aria-label="Вход или регистрация">
+      <button type="button" id="mode-login" aria-pressed="true">Вход</button>
+      <button type="button" id="mode-register" aria-pressed="false">Регистрация</button>
+    </div>
+
+    <form id="auth-form" class="auth-form" novalidate>
+      <div class="alert alert-error" id="form-error" role="alert" hidden></div>
+      <div class="field" id="name-field" hidden>
+        <label class="label" for="name">Как тебя зовут</label>
+        <input class="input" id="name" name="name" type="text" autocomplete="given-name" minlength="2" maxlength="60" enterkeyhint="next">
+        <p class="field-error" id="err-name"></p>
+      </div>
+      <div class="field">
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" enterkeyhint="next">
+        <p class="field-error" id="err-email"></p>
+      </div>
+      <div class="field">
+        <label class="label" for="password">Пароль</label>
+        <div class="input-wrap">
+          <input class="input" id="password" name="password" type="password" required maxlength="128" enterkeyhint="go" autocomplete="current-password">
+          <button class="icon-btn" type="button" id="pass-toggle" aria-label="Показать пароль" aria-pressed="false">
+            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+        <div class="strength" id="strength" aria-hidden="true" hidden><span id="strength-bar"></span></div>
+        <p class="hint" id="strength-text" hidden>Минимум 8 символов. Не только цифры и не слишком простой.</p>
+        <p class="field-error" id="err-password"></p>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit"><span id="submit-text">Войти</span></button>
+    </form>
+
+    <p class="auth-foot faint small" id="foot-login">Забыл пароль? Напиши нам в <a href="https://t.me/Mansch1k" data-external>Telegram</a> — поможем восстановить доступ.</p>
+    <p class="auth-foot faint small" id="foot-register" hidden>Создавая аккаунт, ты принимаешь <button type="button" class="linklike" data-doc="terms">условия</button> и <button type="button" class="linklike" data-doc="privacy">политику конфиденциальности</button>.</p>
+  </div>
+</main>
+
+<!-- ================= Чат ================= -->
+<div class="screen" id="screen-chat" hidden>
+<div id="md-assets" hidden
+     data-hljs-js="vendor/hljs/highlight.min.js"
+     data-katex-js="vendor/katex/katex.min.js"
+     data-katex-css="vendor/katex/katex.min.css"></div>
+
+<div class="chat" id="chat" data-logo="icons/icon-192.png">
+  <aside class="side" id="side" aria-label="Диалоги">
+    <div class="side-head">
+      <span class="brand"><img src="icons/icon-192.png" alt="" width="34" height="34">Viggo</span>
+      <button class="icon-btn only-mobile" id="side-close" type="button" aria-label="Закрыть меню">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <button class="btn btn-primary btn-block" id="new-chat" type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Новый диалог
+    </button>
+    <label class="side-search">
+      <span class="sr-only">Поиск по диалогам</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="search" type="search" placeholder="Поиск по диалогам" autocomplete="off" enterkeyhint="search">
+    </label>
+    <ul class="conv-list" id="conv-list" aria-label="Список диалогов">
+      <li class="conv-skeleton" aria-hidden="true"><span class="skeleton skeleton-text"></span><span class="skeleton skeleton-text w-85"></span><span class="skeleton skeleton-text w-60"></span></li>
+    </ul>
+    <div class="side-foot">
+      <button class="side-link" id="open-memory" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.4 1.4 4.4 3 5.5V18h6v-3.5c1.6-1.1 3-3.1 3-5.5a6 6 0 0 0-6-6zM9 21h6"/></svg>
+        Память <span class="count" id="mem-count">0</span>
+      </button>
+      <button class="side-link" type="button" data-go="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        Настройки
+      </button>
+      <button class="side-link" type="button" data-go="settings/about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>
+        Помощь
+      </button>
+      <div class="me">
+        <span class="avatar" aria-hidden="true" id="me-initial">V</span>
+        <span class="me-text"><strong id="me-name"></strong><span class="faint small" id="me-email"></span></span>
+        <button class="icon-btn" id="logout" type="button" aria-label="Выйти" data-tooltip="Выйти">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main" id="main">
+    <header class="top">
+      <button class="icon-btn only-mobile" id="side-open" type="button" aria-label="Открыть диалоги" aria-controls="side">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg>
+      </button>
+      <div class="top-title">
+        <strong id="chat-title">Новый диалог</strong>
+        <span class="top-status"><span class="dot dot-off" id="status-dot"></span><span id="status-text">Viggo</span></span>
+      </div>
+      <button class="icon-btn" id="rename" type="button" aria-label="Переименовать диалог" data-tooltip="Переименовать" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg>
+      </button>
+      <button class="icon-btn hide-narrow" id="panel-toggle" type="button" aria-label="Контекст обучения" aria-controls="panel" aria-pressed="true" data-tooltip="Контекст обучения">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+      </button>
+    </header>
+
+    <div class="offline-bar" id="offline-bar" role="status" hidden>Нет подключения к интернету. Проверь сеть и отправь сообщение ещё раз.</div>
+
+    <div class="scroll" id="scroll">
+      <div class="thread" id="thread" aria-live="polite"></div>
+    </div>
+
+    <div class="composer">
+      <form class="composer-box" id="composer">
+        <label for="input" class="sr-only">Сообщение для Viggo</label>
+        <textarea id="input" rows="1" placeholder="Спроси о любой теме…" maxlength="4000" autocomplete="off" enterkeyhint="send"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Отправить" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+      <p class="composer-hint"><span class="hide-touch"><kbd>Enter</kbd> отправить · <kbd>Shift</kbd>+<kbd>Enter</kbd> новая строка · </span>Viggo может ошибаться</p>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="Контекст обучения">
+    <h2 class="panel-title">Твой контекст</h2>
+    <p class="faint small">Viggo учитывает это в каждом ответе.</p>
+    <dl class="panel-list" id="profile">
+      <div><dt>Уровень</dt><dd id="p-level">—</dd></div>
+      <div><dt>Стиль</dt><dd id="p-style">—</dd></div>
+      <div><dt>Цели</dt><dd id="p-goals">—</dd></div>
+    </dl>
+    <div class="panel-head"><h3>Память</h3><button class="btn btn-ghost btn-sm" type="button" id="panel-memory">Изменить</button></div>
+    <ul class="panel-facts" id="panel-facts"></ul>
+    <button class="btn btn-secondary btn-sm btn-block" type="button" data-go="settings">Настройки обучения</button>
+  </aside>
+</div>
+</div>
+
+<!-- ================= Настройки ================= -->
+<div class="screen settings" id="screen-settings" hidden>
+  <header class="settings-top">
+    <button class="icon-btn" type="button" data-go="chat" aria-label="Назад к чату">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>Настройки</h1>
+  </header>
+  <div class="settings-body">
+    <div class="settings-inner">
+      <div class="tabs-row" role="tablist" aria-label="Разделы настроек">
+        <button role="tab" id="tab-profile" aria-controls="sec-profile" aria-selected="true" type="button">Обучение</button>
+        <button role="tab" id="tab-security" aria-controls="sec-security" aria-selected="false" tabindex="-1" type="button">Аккаунт</button>
+        <button role="tab" id="tab-data" aria-controls="sec-data" aria-selected="false" tabindex="-1" type="button">Данные</button>
+        <button role="tab" id="tab-about" aria-controls="sec-about" aria-selected="false" tabindex="-1" type="button">Помощь</button>
+      </div>
+
+      <section class="set-section" role="tabpanel" id="sec-profile" aria-labelledby="tab-profile">
+        <form class="set-card" id="profile-form" novalidate>
+          <h2>Как Viggo с тобой занимается</h2>
+          <div class="field">
+            <label class="label" for="s-name">Имя</label>
+            <input class="input" id="s-name" type="text" maxlength="60" autocomplete="given-name">
+            <p class="field-error" id="err-s-name"></p>
+          </div>
+          <div class="field">
+            <span class="label" id="lbl-level">Уровень</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-level" data-field="level">
+              <button type="button" data-value="beginner">Начинающий</button><button type="button" data-value="intermediate">Средний</button><button type="button" data-value="advanced">Продвинутый</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="lbl-style">Как объяснять</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-style" data-field="answer_style">
+              <button type="button" data-value="steps">По шагам</button><button type="button" data-value="short">Кратко</button><button type="button" data-value="detailed">Подробно</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="lbl-lang">Язык ответов</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-lang" data-field="language">
+              <button type="button" data-value="ru">Русский</button><button type="button" data-value="en">English</button><button type="button" data-value="tg">Тоҷикӣ</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="s-goals">Цели</label>
+            <textarea class="textarea" id="s-goals" rows="3" maxlength="300" placeholder="Например: сдать экзамен по SQL, выучить Python для работы"></textarea>
+            <p class="hint">Viggo учитывает цели в каждом ответе.</p>
+          </div>
+          <label class="check"><input type="checkbox" id="s-auto"><span><strong>Запоминать факты из чата</strong>Например, что ты изучаешь и что даётся трудно. Список всегда можно открыть и почистить.</span></label>
+          <div class="set-row"><span></span><button class="btn btn-primary" type="submit" id="profile-save">Сохранить</button></div>
+        </form>
+        <div class="set-card">
+          <h2>Оформление</h2>
+          <div class="segmented" role="group" aria-label="Тема">
+            <button type="button" data-theme-set="dark">Тёмная</button><button type="button" data-theme-set="light">Светлая</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="set-section" role="tabpanel" id="sec-security" aria-labelledby="tab-security" hidden>
+        <div class="set-card">
+          <h2>Аккаунт</h2>
+          <p id="acc-email"></p>
+          <div class="set-row"><p>Выйти из аккаунта на этом устройстве.</p><button class="btn btn-secondary" type="button" id="logout-btn">Выйти</button></div>
+        </div>
+        <form class="set-card" id="password-form" novalidate>
+          <h2>Сменить пароль</h2>
+          <div class="field">
+            <label class="label" for="p-current">Текущий пароль</label>
+            <input class="input" id="p-current" type="password" autocomplete="current-password">
+            <p class="field-error" id="err-p-current"></p>
+          </div>
+          <div class="field">
+            <label class="label" for="p-new">Новый пароль</label>
+            <input class="input" id="p-new" type="password" autocomplete="new-password" minlength="8">
+            <p class="field-error" id="err-p-new"></p>
+          </div>
+          <p>После смены пароля все другие устройства выйдут из аккаунта.</p>
+          <div class="set-row"><span></span><button class="btn btn-primary" type="submit">Сменить пароль</button></div>
+        </form>
+      </section>
+
+      <section class="set-section" role="tabpanel" id="sec-data" aria-labelledby="tab-data" hidden>
+        <div class="set-card">
+          <h2>Память Viggo</h2>
+          <div class="set-row"><p>Viggo забудет все факты о тебе. Диалоги останутся.</p><button class="btn btn-secondary" type="button" id="clear-memory">Очистить память</button></div>
+        </div>
+        <div class="set-card">
+          <h2>История диалогов</h2>
+          <div class="set-row"><p>Все диалоги удалятся навсегда.</p><button class="btn btn-secondary" type="button" id="clear-history">Удалить диалоги</button></div>
+        </div>
+        <form class="set-card danger" id="delete-form" novalidate>
+          <h2>Удалить аккаунт</h2>
+          <p>Аккаунт, диалоги и память удалятся навсегда. Вернуть их будет нельзя.</p>
+          <div class="field">
+            <label class="label" for="d-pass">Пароль для подтверждения</label>
+            <input class="input" id="d-pass" type="password" autocomplete="current-password">
+            <p class="field-error" id="err-d-pass"></p>
+          </div>
+          <div class="set-row"><span></span><button class="btn btn-danger" type="submit">Удалить аккаунт</button></div>
+        </form>
+      </section>
+
+      <section class="set-section" role="tabpanel" id="sec-about" aria-labelledby="tab-about" hidden>
+        <div class="set-card">
+          <div class="about-head"><img src="icons/icon-192.png" alt=""><div><strong>Viggo</strong><span class="faint small" id="app-version"></span></div></div>
+          <p>Персональный ИИ-наставник для учёбы. Вопросы и идеи — в <a href="https://t.me/Mansch1k" data-external>Telegram</a>.</p>
+        </div>
+        <div class="faq-list">
+          <details><summary>Каким предметам учит Viggo?</summary><p>Лучше всего — программированию и базам данных (Python, SQL). С математикой, английским и другими предметами помогает на базовом уровне, список растёт с каждой версией модели.</p></details>
+          <details><summary>Как задать вопрос, чтобы ответ был лучше?</summary><p>Пиши, что именно непонятно и что ты уже пробовал. Если решаешь задачу сам, попроси подсказку вместо готового ответа.</p></details>
+          <details><summary>Почему ответ помечен «Демо»?</summary><p>Сервер модели временно недоступен. Диалоги и память сохраняются, а когда модель снова в сети, нажми «Ответить заново».</p></details>
+          <details><summary>Что Viggo помнит?</summary><p>Последние сообщения текущего диалога и факты о тебе из раздела «Память». Автоматическое запоминание выключается во вкладке «Обучение».</p></details>
+          <details><summary>Я вошёл на чужом устройстве. Что делать?</summary><p>Смени пароль во вкладке «Аккаунт»: все остальные устройства сразу выйдут.</p></details>
+          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
+          <details id="doc-terms"><summary>Условия использования</summary><p>Viggo помогает учиться, но может ошибаться: проверяй важное. Не используй сервис для вреда другим и не пытайся обойти его защиту. Сервис бесплатный и предоставляется «как есть»; мы можем менять его и улучшать.</p></details>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Окна ================= -->
+<dialog class="modal" id="memory-dlg" aria-labelledby="mem-title">
+  <div class="modal-head">
+    <h3 id="mem-title">Что Viggo помнит о тебе</h3>
+    <button class="icon-btn" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <p class="small">Факты хранятся в твоём аккаунте, их видишь только ты.</p>
+    <ul class="facts" id="facts"></ul>
+    <form class="fact-form" id="fact-form">
+      <label for="fact-input" class="sr-only">Новый факт</label>
+      <input class="input" type="text" id="fact-input" placeholder="Например: готовлюсь к экзамену по алгебре" maxlength="200">
+      <button class="btn btn-secondary" type="submit">Добавить</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="modal" id="rename-dlg" aria-labelledby="rename-title">
+  <form id="rename-form">
+    <div class="modal-head"><h3 id="rename-title">Название диалога</h3></div>
+    <div class="modal-body">
+      <label for="rename-input" class="sr-only">Название</label>
+      <input class="input" type="text" id="rename-input" maxlength="80" required>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-primary" type="submit">Сохранить</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="delete-dlg" aria-labelledby="del-title">
+  <div class="modal-head"><h3 id="del-title">Удалить диалог?</h3></div>
+  <div class="modal-body"><p id="del-text">Его нельзя будет вернуть.</p></div>
+  <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-danger" type="button" id="del-confirm">Удалить</button></div>
+</dialog>
+
+<dialog class="modal" id="confirm-dlg" aria-labelledby="confirm-title">
+  <div class="modal-head"><h3 id="confirm-title">Точно?</h3></div>
+  <div class="modal-body"><p id="confirm-text"></p></div>
+  <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>Отмена</button><button class="btn btn-danger" type="button" id="confirm-ok">Удалить</button></div>
+</dialog>
+
+<dialog class="modal" id="doc-dlg" aria-labelledby="doc-title">
+  <div class="modal-head">
+    <h3 id="doc-title"></h3>
+    <button class="icon-btn" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body"><p id="doc-text"></p></div>
+</dialog>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

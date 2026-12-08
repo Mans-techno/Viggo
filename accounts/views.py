@@ -1,3 +1,5 @@
+from functools import wraps
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.utils.decorators import method_decorator
@@ -8,15 +10,52 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from .authentication import is_app
 from .serializers import (DeleteAccountSerializer, LoginSerializer, PasswordChangeSerializer,
                           RegisterSerializer, UserSerializer)
 from .tokens import blacklist, blacklist_all, clear_token_cookies, issue_tokens, rotate, set_token_cookies
 
 
-@method_decorator(csrf_protect, name="dispatch")
+def deliver(request, response, access, refresh):
+    """Сайту токены кладём в httpOnly cookie, приложению отдаём в теле ответа."""
+    if is_app(request):
+        response.data = {**(response.data or {}), "access": access, "refresh": refresh}
+        return response
+    return set_token_cookies(response, access, refresh)
+
+
+def given_refresh(request):
+    if is_app(request):
+        v = request.data.get("refresh") if hasattr(request, "data") else None
+        return v if isinstance(v, str) and v else None
+    return request.COOKIES.get(settings.JWT_COOKIE_REFRESH)
+
+
 class SecureAPIView(APIView):
-    """База для всех API: DRF по умолчанию отключает CSRF, здесь мы его включаем обратно."""
+    """База для всех API.
+
+    Сайт входит по cookie, поэтому для него CSRF включается обратно (DRF его отключает).
+    Приложения ходят с токеном в заголовке и без cookie: им CSRF не нужен.
+    """
     permission_classes = [IsAuthenticated]
+
+    @classmethod
+    def as_view(cls, **initkwargs):
+        view = super().as_view(**initkwargs)
+
+        def site_view(request, *args, **kwargs):  # без пометки csrf_exempt, которую ставит DRF
+            return view(request, *args, **kwargs)
+
+        protected = csrf_protect(site_view)
+
+        @wraps(view)
+        def entry(request, *args, **kwargs):
+            if is_app(request):
+                return view(request, *args, **kwargs)
+            return protected(request, *args, **kwargs)
+
+        entry.csrf_exempt = True
+        return entry
 
 
 class AuthThrottled(SecureAPIView):
@@ -40,7 +79,7 @@ class RegisterView(AuthThrottled):
         s.is_valid(raise_exception=True)
         user = s.save()
         resp = Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
-        return set_token_cookies(resp, *issue_tokens(user))
+        return deliver(request, resp, *issue_tokens(user))
 
 
 class LoginView(AuthThrottled):
@@ -52,26 +91,28 @@ class LoginView(AuthThrottled):
             # Одинаковое сообщение: нельзя узнать, существует ли email
             return Response({"error": "Неверный email или пароль"}, status=status.HTTP_401_UNAUTHORIZED)
         resp = Response({"user": UserSerializer(user).data})
-        return set_token_cookies(resp, *issue_tokens(user))
+        return deliver(request, resp, *issue_tokens(user))
 
 
 class RefreshView(AuthThrottled):
     def post(self, request):
-        raw = request.COOKIES.get(settings.JWT_COOKIE_REFRESH)
+        raw = given_refresh(request)
         pair = rotate(raw) if raw else None
         if not pair:
-            return clear_token_cookies(Response({"error": "Сессия закончилась, войди снова"}, status=401))
-        return set_token_cookies(Response({"ok": True}), *pair)
+            resp = Response({"error": "Сессия закончилась, войди снова"}, status=401)
+            return resp if is_app(request) else clear_token_cookies(resp)
+        return deliver(request, Response({"ok": True}), *pair)
 
 
 class LogoutView(SecureAPIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        raw = request.COOKIES.get(settings.JWT_COOKIE_REFRESH)
+        raw = given_refresh(request)
         if raw:
             blacklist(raw)
-        return clear_token_cookies(Response({"ok": True}))
+        resp = Response({"ok": True})
+        return resp if is_app(request) else clear_token_cookies(resp)
 
 
 class MeView(SecureAPIView):
@@ -95,7 +136,7 @@ class PasswordView(AuthThrottled):
         user.set_password(s.validated_data["new_password"])
         user.save(update_fields=["password"])
         blacklist_all(user)  # выходим со всех других устройств
-        return set_token_cookies(Response({"ok": True}), *issue_tokens(user))
+        return deliver(request, Response({"ok": True}), *issue_tokens(user))
 
 
 class DeleteAccountView(AuthThrottled):

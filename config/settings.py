@@ -58,6 +58,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "accounts.middleware.RequestIDMiddleware",
+    "config.cors.AppCorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "accounts.middleware.SecurityHeadersMiddleware",
@@ -142,7 +143,10 @@ else:
 
 # ---------- API и JWT ----------
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.CookieJWTAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "accounts.authentication.BearerJWTAuthentication",  # приложения
+        "accounts.authentication.CookieJWTAuthentication",  # сайт
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -220,6 +224,12 @@ ANDROID_CERT_SHA256 = env_list(
 )
 # Когда приложения выйдут: APP_ONLY=1 — чат и регистрация только в приложении, браузер ведёт на /download/
 APP_ONLY = env_bool("APP_ONLY", False)
+
+# Откуда приходят запросы приложений (их интерфейс зашит в сборку, см. config/cors.py)
+APP_ORIGINS = set(filter(None, (o.strip() for o in os.environ.get(
+    "APP_ORIGINS",
+    "tauri://localhost,http://tauri.localhost,https://tauri.localhost,https://appassets.androidplatform.net",
+).split(","))))
 
 LOGGING = {
     "version": 1,

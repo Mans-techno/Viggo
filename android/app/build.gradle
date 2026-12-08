@@ -1,9 +1,10 @@
-// Android-приложение Viggo: Trusted Web Activity — сайт во весь экран без адресной строки.
-// Адрес сайта и номер версии приходят из сборки (GitHub Actions), ключ подписи — из секретов репозитория.
+// Android-приложение Viggo: свой интерфейс внутри APK (папка client/dist), с сервером — только API.
+// Интерфейс собирается командой `python client/build.py` до сборки APK (так делает GitHub Actions).
+// Номер версии приходит из сборки, ключ подписи — из секретов репозитория.
 plugins { id "com.android.application" }
 
-def siteHost = System.getenv("VIGGO_HOST") ?: "viggo-blue.vercel.app"
 def versionNum = (System.getenv("VERSION_CODE") ?: "1") as Integer
+def clientDist = file("../../client/dist")
 
 android {
     namespace "com.viggo.app"
@@ -14,10 +15,11 @@ android {
         minSdk 26
         targetSdk 34
         versionCode versionNum
-        versionName "0.2.${versionNum}"
-        manifestPlaceholders = [hostName: siteHost, launchUrl: "https://${siteHost}/app/?source=android"]
-        resValue "string", "asset_statements",
-            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${siteHost}\\\"}}]"
+        versionName "0.3.${versionNum}"
+    }
+
+    sourceSets {
+        main { assets.srcDirs = [clientDist] }
     }
 
     signingConfigs {
@@ -40,6 +42,15 @@ android {
     }
 }
 
+// Без собранного интерфейса APK получился бы пустым
+tasks.matching { it.name == "preBuild" }.configureEach {
+    doFirst {
+        if (!new File(clientDist, "index.html").exists()) {
+            throw new GradleException("Нет client/dist/index.html — сначала выполни: python client/build.py")
+        }
+    }
+}
+
 dependencies {
-    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+    implementation "androidx.webkit:webkit:1.11.0"
 }

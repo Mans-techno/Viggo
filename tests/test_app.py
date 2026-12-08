@@ -344,13 +344,75 @@ def test_download_page_shows_release(monkeypatch):
 def test_app_only_mode(settings):
     settings.APP_ONLY = True
     browser = Client()
-    r = browser.get("/register/")
-    assert r.status_code == 302 and r["Location"] == "/download/"
-    app = Client()
-    r = app.get("/register/?source=android")
-    assert r.status_code == 200 and app.cookies["viggo_client"].value == "app"
-    assert app.get("/login/").status_code == 200  # cookie запомнилась
+    for path in ("/register/", "/login/", "/app/", "/settings/", "/app/?source=android"):
+        r = browser.get(path)
+        assert r.status_code == 302 and r["Location"] == "/download/", path
     assert browser.get("/").status_code == 200  # главная открыта всем
+
+
+# ---------- Приложения: вход по токену, без cookie и без сайта ----------
+APP_ORIGIN = "https://appassets.androidplatform.net"
+
+
+def app_call(c, method, url, data=None, token=None, origin=APP_ORIGIN):
+    headers = {"HTTP_ORIGIN": origin, "HTTP_X_VIGGO_CLIENT": "app"}
+    if token:
+        headers["HTTP_AUTHORIZATION"] = "Bearer " + token
+    if method == "get":
+        return c.get(url, **headers)
+    return getattr(c, method)(url, data=json.dumps(data or {}), content_type="application/json", **headers)
+
+
+def test_app_token_flow():
+    c = Client(enforce_csrf_checks=True)  # ни CSRF-cookie, ни сессии
+    r = app_call(c, "post", "/api/auth/register/", {"name": "Ани", "email": "ani@example.com", "password": PASSWORD})
+    assert r.status_code == 201
+    body = r.json()
+    assert body["access"] and body["refresh"] and body["user"]["email"] == "ani@example.com"
+    assert "viggo_access" not in c.cookies  # токены только в теле ответа
+    assert r["Access-Control-Allow-Origin"] == APP_ORIGIN
+
+    me = app_call(c, "get", "/api/auth/me/", token=body["access"])
+    assert me.status_code == 200 and me.json()["user"]["name"] == "Ани"
+
+    conv = app_call(c, "post", "/api/conversations/", {}, token=body["access"])
+    assert conv.status_code == 201
+
+    r2 = app_call(c, "post", "/api/auth/refresh/", {"refresh": body["refresh"]})
+    assert r2.status_code == 200 and r2.json()["access"] and r2.json()["refresh"] != body["refresh"]
+    # старый refresh после обмена больше не работает
+    assert app_call(c, "post", "/api/auth/refresh/", {"refresh": body["refresh"]}).status_code == 401
+
+    out = app_call(c, "post", "/api/auth/logout/", {"refresh": r2.json()["refresh"]})
+    assert out.status_code == 200
+    assert app_call(c, "post", "/api/auth/refresh/", {"refresh": r2.json()["refresh"]}).status_code == 401
+
+
+def test_app_login_and_bad_token():
+    c = Client(enforce_csrf_checks=True)
+    app_call(c, "post", "/api/auth/register/", {"name": "Ани", "email": "ani@example.com", "password": PASSWORD})
+    r = app_call(c, "post", "/api/auth/login/", {"email": "ani@example.com", "password": PASSWORD})
+    assert r.status_code == 200 and r.json()["access"]
+    assert app_call(c, "get", "/api/auth/me/", token="broken").status_code == 401
+
+
+def test_cors_only_for_app_origins():
+    c = Client()
+    ok = c.options("/api/auth/login/", HTTP_ORIGIN="tauri://localhost",
+                   HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type,x-viggo-client")
+    assert ok.status_code == 204 and ok["Access-Control-Allow-Origin"] == "tauri://localhost"
+    assert "X-Viggo-Client" in ok["Access-Control-Allow-Headers"]
+    assert "Access-Control-Allow-Credentials" not in ok
+    evil = c.options("/api/auth/login/", HTTP_ORIGIN="https://evil.example", HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST")
+    assert "Access-Control-Allow-Origin" not in evil
+
+
+def test_bearer_request_ignores_cookies():
+    """С заголовком приложения cookie сайта не используются: сессию нельзя подмешать."""
+    c = client()
+    register(c)  # в клиенте есть cookie сайта
+    r = c.get("/api/auth/me/", HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 401
 
 
 def test_missing_model_switches_to_available(settings, monkeypatch):

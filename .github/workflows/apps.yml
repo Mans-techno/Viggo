@@ -9,13 +9,18 @@ on:
     paths:
       - "android/**"
       - "desktop/**"
+      - "client/**"
+      - "static/css/**"
+      - "static/js/**"
+      - "static/vendor/**"
       - ".github/workflows/apps.yml"
 
 permissions:
   contents: write
 
 env:
-  VIGGO_HOST: viggo-blue.vercel.app
+  # Сервер API. Интерфейс приложений зашит в сборку и ходит только сюда.
+  VIGGO_API: https://viggo-blue.vercel.app
 
 jobs:
   android:
@@ -26,6 +31,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Интерфейс приложения
+        env:
+          VIGGO_VERSION: 0.3.${{ github.run_number }}
+        run: python client/build.py
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -55,6 +67,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Интерфейс приложения
+        env:
+          VIGGO_VERSION: 0.3.${{ github.run_number }}
+        run: python client/build.py
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:

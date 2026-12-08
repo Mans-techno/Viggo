@@ -1,7 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Окно Viggo открывает только сайт: доступа к файлам и системе у страницы нет",
-  "windows": ["main"],
+  "description": "Окно Viggo показывает только свой интерфейс: доступа к файлам и системе у страницы нет",
+  "windows": [
+    "main"
+  ],
   "permissions": []
 }
