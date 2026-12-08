@@ -447,6 +447,10 @@
   function closeSide() { if (!side.classList.contains('is-open')) return; side.classList.remove('is-open'); scrim.hidden = true; $('side-open').setAttribute('aria-expanded', 'false'); }
   $('side-open').addEventListener('click', openSide);
   $('side-close').addEventListener('click', closeSide);
+  // Переход на другой экран из меню (Прогресс, Настройки, Помощь) закрывает меню и затемнение:
+  // иначе после возврата в чат они оставались поверх и перехватывали нажатия
+  side.addEventListener('click', function (e) { if (e.target.closest('[data-go]')) closeSide(); });
+  addEventListener('hashchange', closeSide);
   scrim.addEventListener('click', closeSide);
   addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSide(); });
 
