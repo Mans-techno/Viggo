@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0A0A0B">
 <title>Viggo</title>
 <link rel="icon" href="icons/icon-192.png">
-<script src="js/theme.js"></script>
+<script src="js/prefs.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/auth.css">
@@ -250,27 +250,53 @@
         <span class="ph-text"><strong id="ph-name"></strong><span id="ph-email"></span></span>
         <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
       </div>
-      <nav class="menu-list" id="settings-menu" aria-label="Разделы настроек">
-        <a class="menu-row" href="#settings/profile">
-          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
-          <span class="menu-text"><b>Обучение</b><span>Уровень, стиль ответов, язык, цели</span></span>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
-        <a class="menu-row" href="#settings/security">
-          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-          <span class="menu-text"><b>Аккаунт</b><span>Пароль и выход</span></span>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
-        <a class="menu-row" href="#settings/data">
-          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
-          <span class="menu-text"><b>Данные</b><span>Память, история, удаление аккаунта</span></span>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
-        <a class="menu-row" href="#settings/about">
-          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>
-          <span class="menu-text"><b>Помощь</b><span>Частые вопросы, конфиденциальность, связь</span></span>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
+      <div class="mini-stats" id="mini-stats" hidden>
+        <a href="#progress"><b id="ms-streak">0</b><span>дней подряд</span></a>
+        <a href="#progress"><b id="ms-questions">0</b><span>вопросов</span></a>
+        <a href="#progress"><b id="ms-topics">0</b><span>тем</span></a>
+      </div>
+      <nav id="settings-menu" class="menu-groups" aria-label="Разделы настроек">
+        <div class="menu-group">
+          <a class="menu-row" href="#settings/profile">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+            <span class="menu-text"><b>Обучение</b><span>Уровень, стиль ответов, язык, цели</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <a class="menu-row" href="#settings/chat">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
+            <span class="menu-text"><b>Чат и голос</b><span>Отправка по Enter, голосовые, подсказки</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <a class="menu-row" href="#settings/look">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+            <span class="menu-text"><b>Внешний вид</b><span>Тема и размер текста</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <div class="menu-group">
+          <a class="menu-row" href="#settings/security">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+            <span class="menu-text"><b>Аккаунт и безопасность</b><span>Пароль, выход со всех устройств</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <a class="menu-row" href="#settings/data">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+            <span class="menu-text"><b>Данные</b><span>Память, история, удаление аккаунта</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <div class="menu-group">
+          <a class="menu-row" href="#settings/about">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>
+            <span class="menu-text"><b>Помощь</b><span>Частые вопросы, конфиденциальность</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <a class="menu-row" href="#settings/app">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+            <span class="menu-text"><b>О приложении</b><span id="app-row-sub">Версия и обновления</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
       </nav>
 
       <section class="set-section" id="sec-profile" hidden>
@@ -311,12 +337,6 @@
           <label class="check"><input type="checkbox" id="s-auto"><span><strong>Запоминать факты из чата</strong>Например, что ты изучаешь и что даётся трудно. Список всегда можно открыть и почистить.</span></label>
           <p class="hint">Изменения сохраняются сами.</p>
         </form>
-        <div class="set-card">
-          <h2>Оформление</h2>
-          <div class="segmented" role="group" aria-label="Тема">
-            <button type="button" data-theme-set="dark">Тёмная</button><button type="button" data-theme-set="light">Светлая</button>
-          </div>
-        </div>
       </section>
 
       <section class="set-section" id="sec-security" hidden>
@@ -324,6 +344,7 @@
           <h2>Аккаунт</h2>
           <p id="acc-email"></p>
           <div class="set-row"><p>Выйти из аккаунта на этом устройстве.</p><button class="btn btn-secondary" type="button" id="logout-btn">Выйти</button></div>
+          <div class="set-row"><p>Закрыть вход на всех остальных телефонах и компьютерах.</p><button class="btn btn-secondary" type="button" id="logout-all">Выйти на других</button></div>
         </div>
         <form class="set-card" id="password-form" novalidate>
           <h2>Сменить пароль</h2>
@@ -363,11 +384,66 @@
         </form>
       </section>
 
-      <section class="set-section" id="sec-about" hidden>
+      <section class="set-section" id="sec-chat" hidden>
         <div class="set-card">
-          <div class="about-head"><img src="icons/icon-192.png" alt=""><div><strong>Viggo</strong><span class="faint small" id="app-version"></span></div></div>
-          <p>Персональный ИИ-наставник для учёбы. Вопросы и идеи — в <a href="https://t.me/Mansch1k" data-external>Telegram</a>.</p>
+          <h2>Отправка сообщений</h2>
+          <label class="switch-row"><span><strong>Отправлять по Enter</strong>Новая строка — Shift+Enter. На телефоне отправка всегда кнопкой.</span><input type="checkbox" class="switch" data-pref="enterSend"></label>
+          <label class="switch-row"><span><strong>Примеры вопросов в новом диалоге</strong>Подсказки, с чего начать.</span><input type="checkbox" class="switch" data-pref="suggestions"></label>
         </div>
+        <div class="set-card">
+          <h2>Голосовые</h2>
+          <div class="field">
+            <span class="label" id="lbl-voice">Язык речи</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-voice" data-pref-group="voiceLang">
+              <button type="button" data-value="auto">Авто</button><button type="button" data-value="ru">Рус</button><button type="button" data-value="en">Eng</button><button type="button" data-value="tg">Тоҷ</button>
+            </div>
+            <p class="hint">Если выбрать язык, распознавание точнее. «Авто» — Viggo определит сам.</p>
+          </div>
+          <label class="switch-row"><span><strong>Сразу отправлять голосовое</strong>Без проверки текста перед отправкой.</span><input type="checkbox" class="switch" data-pref="voiceAutoSend"></label>
+        </div>
+        <p class="hint center">Эти настройки хранятся на этом устройстве.</p>
+      </section>
+
+      <section class="set-section" id="sec-look" hidden>
+        <div class="set-card">
+          <h2>Тема</h2>
+          <div class="segmented" role="group" aria-label="Тема">
+            <button type="button" data-theme-set="dark">Тёмная</button><button type="button" data-theme-set="light">Светлая</button><button type="button" data-theme-set="system">Как в системе</button>
+          </div>
+        </div>
+        <div class="set-card">
+          <h2>Размер текста</h2>
+          <div class="segmented" role="group" aria-label="Размер текста" data-pref-group="textSize">
+            <button type="button" data-value="s">Мельче</button><button type="button" data-value="m">Обычный</button><button type="button" data-value="l">Крупнее</button>
+          </div>
+          <p class="size-preview" id="size-preview">Так будет выглядеть текст в ответах Viggo.</p>
+        </div>
+        <div class="set-card">
+          <h2>Анимации</h2>
+          <label class="switch-row"><span><strong>Меньше движения</strong>Без плавного появления сообщений.</span><input type="checkbox" class="switch" data-pref="lessMotion"></label>
+        </div>
+      </section>
+
+      <section class="set-section" id="sec-app" hidden>
+        <div class="set-card app-card">
+          <div class="about-head"><img src="icons/icon-192.png" alt=""><div><strong>Viggo</strong><span class="faint small" id="app-version"></span></div></div>
+          <p id="update-text">Проверяю обновления…</p>
+          <a class="btn btn-primary" id="update-link" href="#" hidden>Скачать новую версию</a>
+          <button class="btn btn-secondary" type="button" id="update-check">Проверить ещё раз</button>
+        </div>
+        <div class="set-card">
+          <h2>Создатель</h2>
+          <p>Viggo создал Мухаммадамин. Идеи, ошибки, сотрудничество — пиши в Telegram.</p>
+          <a class="btn btn-secondary" href="https://t.me/Mansch1k" data-external>Написать в Telegram</a>
+        </div>
+        <div class="set-card">
+          <h2>Поделиться Viggo</h2>
+          <p>Отправь друзьям ссылку на скачивание.</p>
+          <button class="btn btn-secondary" type="button" id="share-app">Скопировать ссылку</button>
+        </div>
+      </section>
+
+      <section class="set-section" id="sec-about" hidden>
         <div class="faq-list">
           <details><summary>Каким предметам учит Viggo?</summary><p>Лучше всего — программированию и базам данных (Python, SQL). С математикой, английским и другими предметами помогает на базовом уровне, список растёт с каждой версией модели.</p></details>
           <details><summary>Как задать вопрос, чтобы ответ был лучше?</summary><p>Пиши, что именно непонятно и что ты уже пробовал. Если решаешь задачу сам, попроси подсказку вместо готового ответа.</p></details>

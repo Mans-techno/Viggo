@@ -184,3 +184,35 @@ body { text-rendering: auto; }
 .menu-text b { font-weight: 600; font-size: var(--text-md); }
 .menu-text span { color: var(--text-faint); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chev { width: 18px; height: 18px; flex: 0 0 18px; color: var(--text-faint); }
+
+/* Меню настроек группами: каждый раздел — отдельная плашка, между ними небольшой отступ */
+.menu-groups { display: grid; gap: var(--space-5); }
+.menu-group { display: grid; gap: var(--space-2); }
+.menu-group .menu-row { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); min-height: 64px; }
+.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.mini-stats a { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface-1); color: var(--text); text-decoration: none; text-align: center; }
+.mini-stats b { font: 800 1.35rem/1.1 var(--font-display); }
+.mini-stats span { color: var(--text-faint); font-size: var(--text-xs); }
+.switch-row { display: flex; align-items: center; gap: var(--space-4); cursor: pointer; }
+.switch-row > span { flex: 1; min-width: 0; display: grid; gap: 2px; color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
+.switch-row strong { color: var(--text); font-size: var(--text-sm); font-weight: 600; }
+.switch { appearance: none; -webkit-appearance: none; position: relative; width: 46px; height: 28px; flex: 0 0 46px; margin: 0;
+  border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border-strong); cursor: pointer; transition: background var(--dur-fast); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-muted);
+  transition: transform var(--dur-fast), background var(--dur-fast); }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { transform: translateX(18px); background: var(--accent-ink); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.size-preview { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: 1rem; }
+.hint.center { text-align: center; }
+.app-card .btn { justify-self: start; }
+
+/* Размер текста и «меньше движения» — настройки этого устройства */
+html[data-text="s"] { font-size: 93.75%; }
+html[data-text="l"] { font-size: 112.5%; }
+html[data-motion="less"] *, html[data-motion="less"] *::before, html[data-motion="less"] *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+
+/* Приложение, а не сайт: интерфейс не выделяется как текст; выделять можно ответы и поля */
+body { -webkit-user-select: none; user-select: none; }
+.md, .bubble, input, textarea, .msg-file, .topic-body span, .facts li span { -webkit-user-select: text; user-select: text; }

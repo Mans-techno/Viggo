@@ -147,7 +147,7 @@
       b.addEventListener('click', function () { input.value = x[1]; autosize(); send(); });
       s.appendChild(b);
     });
-    w.appendChild(s);
+    if (pref('suggestions', true)) w.appendChild(s);
     thread.appendChild(w);
   }
 
@@ -218,7 +218,6 @@
     var ava = el('img', 'ava'); ava.src = LOGO; ava.alt = ''; m.appendChild(ava);
     var t = el('div', 'typing'); t.setAttribute('aria-label', 'Viggo печатает');
     t.appendChild(el('i')); t.appendChild(el('i')); t.appendChild(el('i'));
-    t.appendChild(el('span', 'typing-label', 'Viggo думает…'));
     m.appendChild(t);
     return m;
   }
@@ -366,6 +365,11 @@
   if ($('attach') && Viggo.upload) {
     $('attach').addEventListener('click', function () { $('file-input').click(); });
     $('file-input').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+    // Перетаскивание файлов в окно (Windows)
+    var main = $('main');
+    main.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') !== -1) { e.preventDefault(); main.classList.add('is-drop'); } });
+    main.addEventListener('dragleave', function (e) { if (e.target === main) main.classList.remove('is-drop'); });
+    main.addEventListener('drop', function (e) { main.classList.remove('is-drop'); if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
     // Вставка картинки из буфера (Windows)
     input.addEventListener('paste', function (e) {
       var files = e.clipboardData && e.clipboardData.files;
@@ -409,11 +413,14 @@
     if (Date.now() - recStart < 700 || blob.size < 1500) { toast('Слишком короткая запись', 'info'); return; }
     var ext = /mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm';
     var mic = $('mic'); UI.busy(mic, true); input.placeholder = 'Распознаю голосовое…'; input.disabled = true;
-    Viggo.upload(blob, 'voice.' + ext).then(function (r) {
+    var lang = pref('voiceLang', 'auto');
+    Viggo.upload(blob, 'voice.' + ext, lang !== 'auto' ? { language: lang } : null).then(function (r) {
       UI.busy(mic, false); input.disabled = false; input.placeholder = 'Спроси о любой теме…';
       if (r.ok && r.data.transcript) {
         input.value = (input.value.trim() ? input.value.trim() + ' ' : '') + r.data.transcript;
-        autosize(); input.focus();
+        autosize();
+        if (pref('voiceAutoSend', false)) { send(); return; }
+        input.focus();
         toast('Проверь текст и отправь', 'info');
       } else toast(r.data.error || 'Не получилось распознать голосовое', 'error');
     });
@@ -494,9 +501,10 @@
     updateSend();
   }
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function pref(k, d) { return window.ViggoPrefs ? window.ViggoPrefs.get(k) : d; }
   input.addEventListener('input', autosize);
   input.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && canHover) { e.preventDefault(); send(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && canHover && pref('enterSend', true)) { e.preventDefault(); send(); }
   });
   $('composer').addEventListener('submit', function (e) { e.preventDefault(); send(); });
 

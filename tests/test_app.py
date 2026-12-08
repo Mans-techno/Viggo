@@ -830,3 +830,22 @@ def test_emergency_password_reset_command(monkeypatch):
     r = post(client(), "/api/auth/login/", {"email": "amir@example.com", "password": "Fresh-Pass-2026!"})
     assert r.status_code == 200
     assert c.get("/api/auth/me/").status_code == 401  # старые входы закрыты
+
+
+def test_logout_others_keeps_this_device():
+    import time
+    a = client(); register(a)
+    b = client(); post(b, "/api/auth/login/", {"email": "amir@example.com", "password": PASSWORD})
+    time.sleep(1.1)
+    r = app_call(Client(), "post", "/api/auth/logout-others/", {}, token=app_call(Client(), "post", "/api/auth/login/",
+                 {"email": "amir@example.com", "password": PASSWORD}).json()["access"])
+    assert r.status_code == 200 and r.json()["access"]
+    assert app_call(Client(), "get", "/api/auth/me/", token=r.json()["access"]).status_code == 200
+    assert b.get("/api/auth/me/").status_code == 401
+
+
+def test_app_version_endpoint(monkeypatch):
+    import pages.views as pv
+    monkeypatch.setattr(pv, "latest_release", lambda: {"version": "app-v12", "android": {"url": "https://x/a.apk"}})
+    d = Client().get("/api/app/version/").json()
+    assert d["build"] == 12 and d["android"] == "https://x/a.apk"

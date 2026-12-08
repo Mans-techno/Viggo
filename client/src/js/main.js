@@ -213,12 +213,15 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', security: 'Аккаунт', data: 'Данные', about: 'Помощь' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', about: 'Помощь', app: 'О приложении' };
   var currentSection = '';
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
     $('settings-menu').hidden = !!currentSection;
     document.querySelector('.profile-head').hidden = !!currentSection;
+    $('mini-stats').hidden = !!currentSection || !$('mini-stats').dataset.ready;
+    if (!currentSection) loadMiniStats();
+    if (currentSection === 'app') checkUpdate();
     Object.keys(SECTIONS).forEach(function (k) { $('sec-' + k).hidden = k !== currentSection; });
     $('settings-title').textContent = currentSection ? SECTIONS[currentSection] : 'Настройки';
     document.querySelector('#screen-settings .settings-body').scrollTop = 0;
@@ -295,13 +298,92 @@
   $('s-auto').addEventListener('change', function () { saveSoon(0); });
 
   function markTheme() {
-    var t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    var t = window.ViggoPrefs.theme();
     document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-set') === t)); });
   }
   document.querySelectorAll('[data-theme-set]').forEach(function (b) {
-    b.addEventListener('click', function () { UI.setTheme(b.getAttribute('data-theme-set')); markTheme(); });
+    b.addEventListener('click', function () { window.ViggoPrefs.setTheme(b.getAttribute('data-theme-set')); markTheme(); });
   });
   markTheme();
+
+  // Настройки устройства: переключатели и группы выбора
+  var Prefs = window.ViggoPrefs;
+  document.querySelectorAll('[data-pref]').forEach(function (cb) {
+    var k = cb.getAttribute('data-pref');
+    cb.checked = !!Prefs.get(k);
+    cb.addEventListener('change', function () { Prefs.set(k, cb.checked); });
+  });
+  document.querySelectorAll('[data-pref-group]').forEach(function (g) {
+    var k = g.getAttribute('data-pref-group');
+    function mark() { g.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === Prefs.get(k))); }); }
+    g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { Prefs.set(k, b.getAttribute('data-value')); mark(); } });
+    mark();
+  });
+
+  // Короткая статистика в шапке настроек
+  function loadMiniStats() {
+    Viggo.get('/api/progress/').then(function (r) {
+      if (!r.ok) return;
+      $('ms-streak').textContent = r.data.streak.current;
+      $('ms-questions').textContent = r.data.totals.questions;
+      $('ms-topics').textContent = (r.data.topics || []).length;
+      $('mini-stats').dataset.ready = '1';
+      $('mini-stats').hidden = !!currentSection;
+    });
+  }
+
+  // Обновления: сравниваем номер сборки приложения с последним выпуском
+  function buildNum(v) { var m = /(\d+)$/.exec(v || ''); return m ? parseInt(m[1], 10) : null; }
+  function checkUpdate() {
+    var txt = $('update-text'), link = $('update-link');
+    txt.textContent = 'Проверяю обновления…'; link.hidden = true;
+    Viggo.get('/api/app/version/').then(function (r) {
+      var mine = buildNum(window.VIGGO_CONFIG.version);
+      if (!r.ok || !r.data.build) { txt.textContent = 'Не получилось проверить обновления. Попробуй позже.'; return; }
+      if (mine && r.data.build > mine) {
+        var isWin = /tauri/.test(location.hostname) || location.protocol === 'tauri:';
+        link.href = (isWin ? r.data.windows : r.data.android) || r.data.page;
+        link.hidden = false;
+        txt.textContent = 'Доступна новая версия. Установи её поверх этой — вход и данные сохранятся.';
+        $('app-row-sub').textContent = 'Доступно обновление';
+      } else {
+        txt.textContent = 'У тебя последняя версия.';
+      }
+    });
+  }
+  $('update-check').addEventListener('click', checkUpdate);
+  $('share-app').addEventListener('click', function () {
+    var url = window.VIGGO_CONFIG.api + '/download/';
+    var done = function () { Viggo.toast('Ссылка скопирована: ' + url, 'success'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { Viggo.toast(url, 'info'); });
+    else Viggo.toast(url, 'info');
+  });
+  $('logout-all').addEventListener('click', function () {
+    var btn = this; UI.busy(btn, true);
+    Viggo.post('/api/auth/logout-others/', {}).then(function (r) {
+      UI.busy(btn, false);
+      if (r.ok && r.data.access) { Viggo.setTokens(r.data.access, r.data.refresh); Viggo.toast('Готово: на других устройствах вход закрыт', 'success'); }
+      else Viggo.toast(r.data.error || 'Не получилось. Попробуй ещё раз.', 'error');
+    });
+  });
+  // Проверка обновлений при запуске — тихо, только подпись в настройках
+  setTimeout(function () {
+    if (!Viggo.hasSession()) return;
+    Viggo.get('/api/app/version/').then(function (r) {
+      var mine = buildNum(window.VIGGO_CONFIG.version);
+      if (r.ok && r.data.build && mine && r.data.build > mine) $('app-row-sub').textContent = 'Доступно обновление';
+    });
+  }, 4000);
+
+  // Приложение, а не сайт: без меню браузера, перезагрузки и масштабирования
+  document.addEventListener('contextmenu', function (e) {
+    if (!e.target.closest('input, textarea, .md, .bubble')) e.preventDefault();
+  });
+  document.addEventListener('keydown', function (e) {
+    var k = (e.key || '').toLowerCase();
+    if (k === 'f5' || ((e.ctrlKey || e.metaKey) && (k === 'r' || k === 'p' || k === 'u' || k === '+' || k === '=' || k === '-' || k === '0'))) e.preventDefault();
+  });
+  document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
   $('password-form').addEventListener('submit', function (e) {
     e.preventDefault();

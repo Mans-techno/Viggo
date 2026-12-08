@@ -464,7 +464,8 @@ class UploadView(SecureAPIView):
             kind = filetools.kind_of(name, mime)
             raw = f.read()
             if kind == "audio":
-                text = ai.transcribe(raw, name, mime)
+                lang = str(request.data.get("language", ""))
+                text = ai.transcribe(raw, name, mime, lang if lang in ("ru", "en", "tg", "uz") else None)
                 if text is None:
                     return Response({"error": "Не получилось распознать голосовое. Попробуй ещё раз или напиши текстом."}, status=502)
                 if not text:
@@ -513,3 +514,19 @@ class AttachmentView(SecureAPIView):
     def delete(self, request, pk):
         get_object_or_404(Attachment, pk=pk, user=request.user, message__isnull=True).delete()
         return Response(status=204)
+
+
+
+class AppVersionView(SecureAPIView):
+    """Последняя версия приложений: приложение сравнивает со своей и предлагает обновиться."""
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request):
+        import re as _re
+        from pages.views import latest_release
+        rel = latest_release()
+        num = _re.search(r"(\d+)$", rel.get("version", "") or "")
+        return Response({"version": rel.get("version", ""), "build": int(num.group(1)) if num else None,
+                         "android": (rel.get("android") or {}).get("url"), "windows": (rel.get("windows") or {}).get("url"),
+                         "page": request.build_absolute_uri("/download/")})

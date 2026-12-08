@@ -14,6 +14,7 @@ urlpatterns = [
     path("progress/", views.ProgressView.as_view()),
     path("topics/", views.TopicsView.as_view()),
     path("upload/", views.UploadView.as_view()),
+    path("app/version/", views.AppVersionView.as_view()),
     path("attachments/<int:pk>/", views.AttachmentView.as_view()),
     path("topics/<int:pk>/", views.TopicItemView.as_view()),
 ]

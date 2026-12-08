@@ -238,3 +238,13 @@ class ResetConfirmView(AuthThrottled):
         blacklist_all(user)
         resp = Response({"user": UserSerializer(user).data})
         return deliver(request, resp, *issue_tokens(user))
+
+
+
+class LogoutOthersView(AuthThrottled):
+    """Выйти на всех других устройствах: старые входы закрываются, это устройство получает новый."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        blacklist_all(request.user)
+        return deliver(request, Response({"ok": True}), *issue_tokens(request.user))

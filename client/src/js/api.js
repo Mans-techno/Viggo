@@ -113,8 +113,9 @@
   }
 
   // Загрузка вложения (multipart). Для голосовых сервер сразу возвращает расшифровку.
-  function uploadOnce(file, name) {
+  function uploadOnce(file, name, extra) {
     var fd = new FormData(); fd.append('file', file, name || file.name || 'file');
+    if (extra) Object.keys(extra).forEach(function (k) { fd.append(k, extra[k]); });
     var headers = { 'Accept': 'application/json', 'X-Viggo-Client': 'app' };
     if (tokens) headers['Authorization'] = 'Bearer ' + tokens.access;
     return fetch(BASE + '/api/upload/', { method: 'POST', headers: headers, body: fd, credentials: 'omit', cache: 'no-store' })
@@ -126,9 +127,9 @@
       })
       .catch(function () { return { ok: false, status: 0, data: { error: navigator.onLine ? 'Не получилось загрузить файл. Попробуй ещё раз.' : 'Нет интернета. Проверь подключение.' } }; });
   }
-  function upload(file, name) {
-    return uploadOnce(file, name).then(function (r) {
-      if (r.status === 401 && tokens) return refresh().then(function (ok) { return ok ? uploadOnce(file, name) : r; });
+  function upload(file, name, extra) {
+    return uploadOnce(file, name, extra).then(function (r) {
+      if (r.status === 401 && tokens) return refresh().then(function (ok) { return ok ? uploadOnce(file, name, extra) : r; });
       return r;
     });
   }

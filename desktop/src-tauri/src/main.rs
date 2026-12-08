@@ -19,10 +19,15 @@ fn main() {
         .setup(|app| {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Viggo")
-                .inner_size(1200.0, 800.0)
-                .min_inner_size(380.0, 560.0)
+                // Как приложение в телефоне: узкое окно с мобильным интерфейсом. Можно растянуть —
+                // тогда появятся боковая панель диалогов и контекст обучения.
+                .inner_size(460.0, 860.0)
+                .min_inner_size(380.0, 620.0)
                 .center()
+                .theme(Some(tauri::Theme::Dark))
                 .background_color(tauri::window::Color(10, 10, 11, 255))
+                // Файлы, перетащенные в окно, получает сам чат (вложения), а не система окна
+                .disable_drag_drop_handler()
                 .on_navigation(|url| {
                     if is_own(url) {
                         return true;

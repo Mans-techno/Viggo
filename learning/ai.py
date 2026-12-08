@@ -464,7 +464,7 @@ def _provider_code(body):
 
 
 # ---------- Голосовые ----------
-def transcribe(raw, name, mime):
+def transcribe(raw, name, mime, language=None):
     """Голосовое в текст через Whisper у провайдера. Возвращает текст или None."""
     p = next(iter(providers()), None)
     if not p:
@@ -475,7 +475,8 @@ def transcribe(raw, name, mime):
         mime = (mime or "audio/webm").split(";")[0].strip()
         r = requests.post(p["base"] + "/audio/transcriptions", headers=headers, timeout=(5, 60),
                           files={"file": (name, raw, mime)},
-                          data={"model": settings.SPEECH_MODEL, "response_format": "json", "temperature": "0"})
+                          data={"model": settings.SPEECH_MODEL, "response_format": "json", "temperature": "0",
+                                **({"language": language} if language else {})})
         r.raise_for_status()
         return (r.json().get("text") or "").strip()
     except (requests.RequestException, ValueError) as e:

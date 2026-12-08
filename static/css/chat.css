@@ -256,3 +256,5 @@
   .msg-actions { margin-left: -8px; }
   .scroll { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
+
+.main.is-drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
