@@ -238,10 +238,10 @@
 <!-- ================= Настройки ================= -->
 <div class="screen settings" id="screen-settings" hidden>
   <header class="settings-top">
-    <button class="icon-btn" type="button" data-go="chat" aria-label="Назад к чату">
+    <button class="icon-btn" type="button" id="settings-back" aria-label="Назад">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
-    <h1>Настройки</h1>
+    <h1 id="settings-title">Настройки</h1>
   </header>
   <div class="settings-body">
     <div class="settings-inner">
@@ -250,14 +250,30 @@
         <span class="ph-text"><strong id="ph-name"></strong><span id="ph-email"></span></span>
         <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
       </div>
-      <div class="tabs-row" role="tablist" aria-label="Разделы настроек">
-        <button role="tab" id="tab-profile" aria-controls="sec-profile" aria-selected="true" type="button">Обучение</button>
-        <button role="tab" id="tab-security" aria-controls="sec-security" aria-selected="false" tabindex="-1" type="button">Аккаунт</button>
-        <button role="tab" id="tab-data" aria-controls="sec-data" aria-selected="false" tabindex="-1" type="button">Данные</button>
-        <button role="tab" id="tab-about" aria-controls="sec-about" aria-selected="false" tabindex="-1" type="button">Помощь</button>
-      </div>
+      <nav class="menu-list" id="settings-menu" aria-label="Разделы настроек">
+        <a class="menu-row" href="#settings/profile">
+          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+          <span class="menu-text"><b>Обучение</b><span>Уровень, стиль ответов, язык, цели</span></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+        <a class="menu-row" href="#settings/security">
+          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+          <span class="menu-text"><b>Аккаунт</b><span>Пароль и выход</span></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+        <a class="menu-row" href="#settings/data">
+          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+          <span class="menu-text"><b>Данные</b><span>Память, история, удаление аккаунта</span></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+        <a class="menu-row" href="#settings/about">
+          <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>
+          <span class="menu-text"><b>Помощь</b><span>Частые вопросы, конфиденциальность, связь</span></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+      </nav>
 
-      <section class="set-section" role="tabpanel" id="sec-profile" aria-labelledby="tab-profile">
+      <section class="set-section" id="sec-profile" hidden>
         <form class="set-card" id="profile-form" novalidate>
           <h2>Как Viggo с тобой занимается</h2>
           <div class="field">
@@ -303,7 +319,7 @@
         </div>
       </section>
 
-      <section class="set-section" role="tabpanel" id="sec-security" aria-labelledby="tab-security" hidden>
+      <section class="set-section" id="sec-security" hidden>
         <div class="set-card">
           <h2>Аккаунт</h2>
           <p id="acc-email"></p>
@@ -326,7 +342,7 @@
         </form>
       </section>
 
-      <section class="set-section" role="tabpanel" id="sec-data" aria-labelledby="tab-data" hidden>
+      <section class="set-section" id="sec-data" hidden>
         <div class="set-card">
           <h2>Память Viggo</h2>
           <div class="set-row"><p>Viggo забудет все факты о тебе. Диалоги останутся.</p><button class="btn btn-secondary" type="button" id="clear-memory">Очистить память</button></div>
@@ -347,7 +363,7 @@
         </form>
       </section>
 
-      <section class="set-section" role="tabpanel" id="sec-about" aria-labelledby="tab-about" hidden>
+      <section class="set-section" id="sec-about" hidden>
         <div class="set-card">
           <div class="about-head"><img src="icons/icon-192.png" alt=""><div><strong>Viggo</strong><span class="faint small" id="app-version"></span></div></div>
           <p>Персональный ИИ-наставник для учёбы. Вопросы и идеи — в <a href="https://t.me/Mansch1k" data-external>Telegram</a>.</p>

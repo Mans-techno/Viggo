@@ -470,8 +470,11 @@ def transcribe(raw, name, mime):
     if not p:
         return None
     try:
-        r = requests.post(p["base"] + "/audio/transcriptions", headers=_headers(p), timeout=(5, 60),
-                          files={"file": (name, raw, mime or "audio/webm")},
+        # Content-Type ставит сама библиотека (multipart с границей) — JSON-заголовок здесь ломает запрос
+        headers = {k: v for k, v in _headers(p).items() if k.lower() != "content-type"}
+        mime = (mime or "audio/webm").split(";")[0].strip()
+        r = requests.post(p["base"] + "/audio/transcriptions", headers=headers, timeout=(5, 60),
+                          files={"file": (name, raw, mime)},
                           data={"model": settings.SPEECH_MODEL, "response_format": "json", "temperature": "0"})
         r.raise_for_status()
         return (r.json().get("text") or "").strip()

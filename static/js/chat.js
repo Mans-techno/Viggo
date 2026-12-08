@@ -632,6 +632,7 @@
     closeSide(); openConv(null);
     setTimeout(function () { input.value = text; autosize(); input.focus(); }, 0);
   };
+  updateSend();  // при старте видна одна кнопка: микрофон
   var startId = savedConv();
   loadConvs().then(function () { openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null); });
   loadFacts();

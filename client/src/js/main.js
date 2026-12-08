@@ -35,7 +35,7 @@
     var h = location.hash.replace(/^#\/?/, '');
     if (h.indexOf('settings') === 0) {
       show('settings');
-      selectTab(h.split('/')[1] || 'profile');
+      openSection(h.split('/')[1] || '');
       fillSettings();
       return;
     }
@@ -212,21 +212,21 @@
   });
 
   /* ---------- Настройки ---------- */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
-  function selectTab(name) {
-    var tab = $('tab-' + name) || tabs[0];
-    tabs.forEach(function (t) {
-      var on = t === tab;
-      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
-      $(t.getAttribute('aria-controls')).hidden = !on;
-    });
+  // Настройки: главная — список разделов; раздел открывается отдельной страницей
+  var SECTIONS = { profile: 'Обучение', security: 'Аккаунт', data: 'Данные', about: 'Помощь' };
+  var currentSection = '';
+  function openSection(name) {
+    currentSection = SECTIONS[name] ? name : '';
+    $('settings-menu').hidden = !!currentSection;
+    document.querySelector('.profile-head').hidden = !!currentSection;
+    Object.keys(SECTIONS).forEach(function (k) { $('sec-' + k).hidden = k !== currentSection; });
+    $('settings-title').textContent = currentSection ? SECTIONS[currentSection] : 'Настройки';
+    document.querySelector('#screen-settings .settings-body').scrollTop = 0;
   }
-  tabs.forEach(function (t, i) {
-    t.addEventListener('click', function () { history.replaceState(null, '', '#settings/' + t.id.replace('tab-', '')); selectTab(t.id.replace('tab-', '')); });
-    t.addEventListener('keydown', function (e) {
-      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
-      var n = tabs[(i + d + tabs.length) % tabs.length]; n.click(); n.focus();
-    });
+  $('settings-back').addEventListener('click', function () {
+    // Из раздела — в список разделов, из списка — в чат
+    if (currentSection) location.replace('#settings');
+    else location.replace('#');
   });
 
   function segValue(field) {

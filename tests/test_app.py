@@ -756,14 +756,15 @@ def test_voice_becomes_text(settings, monkeypatch):
     got = {}
 
     def fake_post(url, headers=None, timeout=None, files=None, data=None, **kw):
-        got.update(url=url, model=data["model"])
+        got.update(url=url, model=data["model"], ctype=(headers or {}).get("Content-Type"), mime=files["file"][2])
         return FakeResp(200, {"text": " Что такое JOIN? "})
 
     monkeypatch.setattr(ai.requests, "post", fake_post)
     c = client(); register(c)
-    r = upload(c, "voice.webm", b"\x1aE\xdf\xa3fake", "audio/webm")
+    r = upload(c, "voice.webm", b"\x1aE\xdf\xa3fake", "audio/webm;codecs=opus")
     assert r.status_code == 200 and r.json() == {"transcript": "Что такое JOIN?"}
     assert got["url"].endswith("/audio/transcriptions") and got["model"] == "whisper-large-v3-turbo"
+    assert got["ctype"] is None and got["mime"] == "audio/webm"  # без JSON-заголовка: иначе Groq отвечает invalid_multipart_form
 
 
 def test_upload_rejects_bad_files():
@@ -793,6 +794,8 @@ def test_password_reset_by_email_code(settings):
     def confirm(code_, pwd="NewSup3rPass!x"):
         return anon.post("/api/auth/reset/confirm/", data=json.dumps({"email": "amir@example.com", "code": code_, "new_password": pwd}),
                          content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    import time
+    time.sleep(1.1)  # отметка отзыва входов — с точностью до секунды
     assert confirm("000000" if code != "000000" else "111111").status_code == 400
     ok = confirm(code)
     assert ok.status_code == 200 and ok.json()["access"]
@@ -819,6 +822,8 @@ def test_viggo_knows_its_creator(settings):
 def test_emergency_password_reset_command(monkeypatch):
     from django.core.management import call_command
     c = client(); register(c)
+    import time
+    time.sleep(1.1)  # отметка отзыва входов — с точностью до секунды
     monkeypatch.setenv("VIGGO_RESET_EMAIL", "AMIR@example.com")
     monkeypatch.setenv("VIGGO_RESET_PASSWORD", "Fresh-Pass-2026!")
     call_command("viggo_reset_password")

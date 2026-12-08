@@ -166,3 +166,21 @@ body { text-rendering: auto; }
   .settings-body { padding-left: var(--space-3); padding-right: var(--space-3); }
   .set-card { padding: var(--space-4); }
 }
+
+/* «Продолжить» в прогрессе: длинные названия обрезаются, тег предмета всегда виден */
+.recent-list li { min-width: 0; }
+.recent-list button { min-width: 0; }
+.recent-list .t { flex: 1; }
+
+/* Меню настроек: разделы столбиком, каждый открывает свою страницу */
+.menu-list { display: grid; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); overflow: hidden; }
+.menu-row { display: flex; align-items: center; gap: var(--space-3); min-height: 68px; padding: var(--space-3) var(--space-4);
+  color: var(--text); text-decoration: none; border-top: 1px solid var(--border); }
+.menu-row:first-child { border-top: 0; }
+.menu-row:hover, .menu-row:active { background: var(--surface-2); }
+.menu-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; background: var(--surface-3); color: var(--text-muted); }
+.menu-icon svg { width: 20px; height: 20px; }
+.menu-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.menu-text b { font-weight: 600; font-size: var(--text-md); }
+.menu-text span { color: var(--text-faint); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chev { width: 18px; height: 18px; flex: 0 0 18px; color: var(--text-faint); }
