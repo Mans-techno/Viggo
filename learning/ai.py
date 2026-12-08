@@ -129,6 +129,21 @@ def available_models(p):
     return ids
 
 
+def other_models(p):
+    """Не чатовые модели провайдера (распознавание речи и т. п.) — для диагностики и выбора."""
+    key = "viggo:models-other:" + p["base"]
+    ids = cache.get(key)
+    if ids is None:
+        try:
+            r = requests.get(p["base"] + "/models", headers=_headers(p), timeout=5)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json().get("data", []) if any(w in m["id"] for w in SKIP_MODEL_WORDS)]
+        except (requests.RequestException, ValueError, KeyError):
+            ids = []
+        cache.set(key, ids, 3600)
+    return ids
+
+
 def pick_model(p):
     ids = available_models(p)
     for m in PREFERRED_MODELS:
@@ -202,6 +217,7 @@ def status(deep=False):
             item["chat"] = "ok" if text else "error (подробности в логах)"
             item["answered_by"] = used
             item["available"] = available_models(p)[:12]
+            item["other"] = other_models(p)
         out.append(item)
     return out
 
