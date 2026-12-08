@@ -22,7 +22,7 @@
   }
 
   function show(name) {
-    ['auth', 'chat', 'settings'].forEach(function (s) { $('screen-' + s).hidden = s !== name; });
+    ['auth', 'chat', 'settings', 'progress'].forEach(function (s) { $('screen-' + s).hidden = s !== name; });
     $('boot').hidden = true;
     document.body.classList.toggle('chat-page', name !== 'auth');
   }
@@ -37,9 +37,19 @@
       fillSettings();
       return;
     }
+    if (h === 'progress') { show('progress'); window.ViggoProgress.load(); return; }
     show('chat');
     if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
   }
+
+  window.ViggoApp = {
+    // Открыть диалог с экрана «Прогресс»
+    openConversation: function (id) {
+      try { localStorage.setItem('viggo:conv', String(id)); } catch (e) { /* без хранилища */ }
+      location.hash = '';
+      if (chatStarted && window.ViggoChat.open) window.ViggoChat.open(id);
+    }
+  };
   addEventListener('hashchange', route);
   document.addEventListener('click', function (e) {
     var go = e.target.closest('[data-go]');

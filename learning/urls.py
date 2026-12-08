@@ -11,4 +11,5 @@ urlpatterns = [
     path("memory/", views.MemoryView.as_view()),
     path("memory/<int:pk>/", views.MemoryItemView.as_view()),
     path("model/", views.ModelStatusView.as_view()),
+    path("progress/", views.ProgressView.as_view()),
 ]

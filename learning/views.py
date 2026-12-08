@@ -11,7 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai
+from . import ai, subjects
 from .models import Conversation, MemoryFact, Message
 
 MAX_MESSAGE = 4000
@@ -106,6 +106,11 @@ class MessagesView(SecureAPIView):
             user_msg = Message.objects.create(conversation=conv, role="user", content=text, client_id=client_id)
             if not conv.title:
                 conv.title = text[:60]
+            if conv.subject in ("", "other"):
+                found = subjects.detect(text)
+                if found != conv.subject:
+                    conv.subject = found
+                    conv.save(update_fields=["subject"])
             learned = remember(user, text) if user.auto_memory else []
         if request.query_params.get("stream") == "1":
             return stream_answer(conv, user, user_msg, learned)
@@ -150,7 +155,7 @@ def stream_answer(conv, user, user_msg, learned):
             reply += "\n\n_Ответ оборвался. Нажми «Ответить заново»._"
         msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
                                      is_demo=demo, model=result.get("model", ""))
-        conv.save(update_fields=["title", "updated_at"])
+        conv.save(update_fields=["title", "subject", "updated_at"])
         yield line({"type": "done", **reply_payload(conv, user_msg, msg, learned)})
 
     resp = StreamingHttpResponse(events(), content_type="application/x-ndjson; charset=utf-8", status=201)
@@ -167,7 +172,7 @@ def answer_for(conv, user):
     if demo:
         reply = ai.demo_reply(user, facts)
     msg = Message.objects.create(conversation=conv, role="assistant", content=reply, is_demo=demo, model=model_id)
-    conv.save(update_fields=["title", "updated_at"])
+    conv.save(update_fields=["title", "subject", "updated_at"])
     return msg
 
 
@@ -256,3 +261,62 @@ class ModelStatusView(SecureAPIView):
     def get(self, request):
         return Response({"name": settings.MODEL_NAME, "version": settings.MODEL_VERSION,
                          "online": ai.model_online()})
+
+
+class ProgressView(SecureAPIView):
+    """Прогресс ученика: только настоящие данные из его диалогов, без выдуманных цифр."""
+
+    def get(self, request):
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        from django.db.models import Count, Max
+        from django.db.models.functions import TruncDate
+        from django.utils import timezone
+
+        try:
+            tz = ZoneInfo(request.query_params.get("tz") or settings.TIME_ZONE)
+        except (ZoneInfoNotFoundError, ValueError):
+            tz = ZoneInfo(settings.TIME_ZONE)
+        user = request.user
+        convs = Conversation.objects.filter(user=user)
+
+        # Старым диалогам без предмета определяем его по названию один раз
+        for c in convs.filter(subject=""):
+            c.subject = subjects.detect(c.title)
+            Conversation.objects.filter(pk=c.pk).update(subject=c.subject)
+
+        questions = Message.objects.filter(conversation__user=user, role="user")
+        per_day = dict(questions.annotate(day=TruncDate("created_at", tzinfo=tz))
+                       .values_list("day").annotate(n=Count("id")).values_list("day", "n"))
+        today = timezone.now().astimezone(tz).date()
+        days = [{"date": (today - timedelta(days=i)).isoformat(), "questions": per_day.get(today - timedelta(days=i), 0)}
+                for i in range(13, -1, -1)]
+
+        # Серия: дни подряд с вопросами, заканчивая сегодня (или вчера, если сегодня ещё не занимался)
+        active = set(per_day)
+        current, day = 0, today if today in active else today - timedelta(days=1)
+        while day in active:
+            current += 1
+            day -= timedelta(days=1)
+        best, run, prev = 0, 0, None
+        for d in sorted(active):
+            run = run + 1 if prev and d - prev == timedelta(days=1) else 1
+            best, prev = max(best, run), d
+
+        by_subject = (questions.values("conversation__subject")
+                      .annotate(n=Count("id"), convs=Count("conversation", distinct=True), last=Max("created_at"))
+                      .order_by("-n"))
+        subj = [{"key": r["conversation__subject"] or "other", "name": subjects.NAMES.get(r["conversation__subject"] or "other", "Другое"),
+                 "questions": r["n"], "conversations": r["convs"], "last": r["last"]} for r in by_subject]
+
+        recent = ConversationSerializer(convs.order_by("-updated_at")[:6], many=True).data
+        return Response({
+            "totals": {"questions": sum(per_day.values()), "conversations": convs.count(), "active_days": len(active)},
+            "streak": {"current": current, "best": best},
+            "week": {"questions": sum(d["questions"] for d in days[-7:])},
+            "days": days,
+            "subjects": subj,
+            "recent": recent,
+            "subject_names": subjects.NAMES,
+        })

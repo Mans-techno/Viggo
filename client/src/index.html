@@ -91,6 +91,10 @@
       <li class="conv-skeleton" aria-hidden="true"><span class="skeleton skeleton-text"></span><span class="skeleton skeleton-text w-85"></span><span class="skeleton skeleton-text w-60"></span></li>
     </ul>
     <div class="side-foot">
+      <button class="side-link" type="button" data-go="progress">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        Прогресс
+      </button>
       <button class="side-link" id="open-memory" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.4 1.4 4.4 3 5.5V18h6v-3.5c1.6-1.1 3-3.1 3-5.5a6 6 0 0 0-6-6zM9 21h6"/></svg>
         Память <span class="count" id="mem-count">0</span>
@@ -162,6 +166,21 @@
     <button class="btn btn-secondary btn-sm btn-block" type="button" data-go="settings">Настройки обучения</button>
   </aside>
 </div>
+</div>
+
+<!-- ================= Прогресс ================= -->
+<div class="screen settings" id="screen-progress" hidden>
+  <header class="settings-top">
+    <button class="icon-btn" type="button" data-go="chat" aria-label="Назад к чату">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>Прогресс</h1>
+  </header>
+  <div class="settings-body">
+    <div class="settings-inner" id="progress-body" aria-live="polite">
+      <div class="stat-row" aria-hidden="true"><span class="skeleton stat-skel"></span><span class="skeleton stat-skel"></span><span class="skeleton stat-skel"></span></div>
+    </div>
+  </div>
 </div>
 
 <!-- ================= Настройки ================= -->
@@ -340,6 +359,7 @@
 <script src="js/api.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -528,3 +528,32 @@ def test_reasoning_effort_depends_on_question():
     assert ai.reasoning_effort([{"role": "user", "content": "Почему не работает мой код?\n```py\nx=1\n```"}]) == "medium"
     p = ai.build_payload("llama-3.3-70b-versatile", [], [{"role": "user", "content": "hi"}])
     assert "reasoning_effort" not in p  # обычным моделям лишние параметры не шлём
+
+
+# ---------- Прогресс ----------
+def test_progress_counts_real_activity():
+    c = client(); register(c)
+    empty = c.get("/api/progress/?tz=Asia/Dushanbe").json()
+    assert empty["totals"] == {"questions": 0, "conversations": 0, "active_days": 0}
+    assert empty["streak"] == {"current": 0, "best": 0} and len(empty["days"]) == 14
+
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Объясни JOIN в SQL"})
+    post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "А LEFT JOIN?"})
+    conv2 = post(c, "/api/conversations/").json()["conversation"]
+    post(c, f"/api/conversations/{conv2['id']}/messages/", {"content": "Реши уравнение x^2 = 4"})
+
+    d = c.get("/api/progress/?tz=bad/zone").json()
+    assert d["totals"]["questions"] == 3 and d["totals"]["conversations"] == 2
+    assert d["streak"]["current"] == 1 and d["week"]["questions"] == 3 and d["days"][-1]["questions"] == 3
+    subj = {s["key"]: s for s in d["subjects"]}
+    assert subj["sql"]["questions"] == 2 and subj["math"]["questions"] == 1
+    assert d["recent"][0]["subject"] in ("sql", "math")
+
+
+def test_subject_detection():
+    from learning.subjects import detect
+    assert detect("Объясни JOIN") == "sql"
+    assert detect("Как работает цикл for в Python") == "python"
+    assert detect("Present Perfect или Past Simple?") == "english"
+    assert detect("Привет!") == "other"

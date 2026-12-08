@@ -462,6 +462,7 @@
   $('logout').addEventListener('click', function () { Viggo.logout(); });
 
   /* ---------- Старт ---------- */
+  window.ViggoChat.open = function (id) { closeSide(); openConv(id); };
   var startId = savedConv();
   loadConvs().then(function () { openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null); });
   loadFacts();
