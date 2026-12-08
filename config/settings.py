@@ -212,6 +212,7 @@ MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME).strip()  # id модели у 
 FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").strip().rstrip("/")
 FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "").strip()
 FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "").strip()
+VIGGO_CREATOR = os.environ.get("VIGGO_CREATOR", "Мухаммадамин").strip()  # так Viggo называет своего создателя
 VISION_MODEL = os.environ.get("VISION_MODEL", "qwen/qwen3.8-27b").strip()   # модель, которая видит фото
 SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "whisper-large-v3-turbo").strip()  # распознавание голосовых
 MODEL_TIMEOUT = int(os.environ.get("MODEL_TIMEOUT", "55"))

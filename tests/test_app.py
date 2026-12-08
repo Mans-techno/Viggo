@@ -805,3 +805,23 @@ def test_password_reset_off_without_mail(settings):
     r = Client().post("/api/auth/reset/request/", data=json.dumps({"email": "a@b.c"}), content_type="application/json",
                       HTTP_X_VIGGO_CLIENT="app")
     assert r.status_code == 503 and "Telegram" in r.json()["error"]
+
+
+def test_viggo_knows_its_creator(settings):
+    from accounts.models import User
+    from learning import ai
+    settings.VIGGO_CREATOR = "Мухаммадамин"
+    u = User(name="Ани", email="a@b.c")
+    prompt = ai.build_system_prompt(u, [])
+    assert "Меня создал Мухаммадамин, основатель Viggo" in prompt and "Не называй своим создателем OpenAI" in prompt
+
+
+def test_emergency_password_reset_command(monkeypatch):
+    from django.core.management import call_command
+    c = client(); register(c)
+    monkeypatch.setenv("VIGGO_RESET_EMAIL", "AMIR@example.com")
+    monkeypatch.setenv("VIGGO_RESET_PASSWORD", "Fresh-Pass-2026!")
+    call_command("viggo_reset_password")
+    r = post(client(), "/api/auth/login/", {"email": "amir@example.com", "password": "Fresh-Pass-2026!"})
+    assert r.status_code == 200
+    assert c.get("/api/auth/me/").status_code == 401  # старые входы закрыты

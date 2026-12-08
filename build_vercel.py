@@ -9,3 +9,11 @@ if os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"):
     print("Миграции применены")
 else:
     print("DATABASE_URL не задан: миграции пропущены, используется временная база")
+
+
+# Аварийная смена пароля владельцем проекта, когда войти иначе нельзя (почта ещё не настроена).
+# В Vercel задать VIGGO_RESET_EMAIL и VIGGO_RESET_PASSWORD, сделать Redeploy, затем ОБЯЗАТЕЛЬНО удалить обе переменные.
+# Пароль никуда не выводится; все старые входы этого аккаунта закрываются.
+if os.environ.get("VIGGO_RESET_EMAIL") and os.environ.get("VIGGO_RESET_PASSWORD") and (
+        os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")):
+    subprocess.run([sys.executable, "manage.py", "viggo_reset_password"], check=True)
