@@ -73,3 +73,20 @@ class TopicProgress(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.status})"
+
+
+class Attachment(models.Model):
+    """Вложение к сообщению: фото, файл с текстом. Голосовые не храним — только их расшифровку в тексте."""
+    KINDS = [("image", "Фото"), ("file", "Файл")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attachments")
+    message = models.ForeignKey(Message, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    name = models.CharField(max_length=160)
+    mime = models.CharField(max_length=100)
+    size = models.PositiveIntegerField()
+    data = models.BinaryField(null=True, blank=True)  # только фото (уже сжатое на устройстве)
+    text = models.TextField(blank=True)  # текст из файла — его видит модель
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]

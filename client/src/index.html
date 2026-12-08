@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src __API__; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src __API__; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="theme-color" content="#0A0A0B">
 <title>Viggo</title>
 <link rel="icon" href="icons/icon-192.png">
@@ -54,11 +54,41 @@
         <div class="strength" id="strength" aria-hidden="true" hidden><span id="strength-bar"></span></div>
         <p class="hint" id="strength-text" hidden>Минимум 8 символов. Не только цифры и не слишком простой.</p>
         <p class="field-error" id="err-password"></p>
+        <button type="button" class="linklike forgot" id="forgot">Забыли пароль?</button>
       </div>
       <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit"><span id="submit-text">Войти</span></button>
     </form>
 
-    <p class="auth-foot faint small" id="foot-login">Забыл пароль? Напиши нам в <a href="https://t.me/Mansch1k" data-external>Telegram</a> — поможем восстановить доступ.</p>
+    <p class="auth-foot faint small" id="foot-login">Вопросы и помощь — в <a href="https://t.me/Mansch1k" data-external>Telegram</a>.</p>
+
+    <!-- Восстановление пароля: шаг 1 — email, шаг 2 — код из письма и новый пароль -->
+    <form id="reset-form" class="auth-form" novalidate hidden>
+      <div class="alert alert-error" id="reset-error" role="alert" hidden></div>
+      <div class="alert alert-ok" id="reset-sent" role="status" hidden></div>
+      <div class="field" id="reset-email-field">
+        <label class="label" for="r-email">Email аккаунта</label>
+        <input class="input" id="r-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" enterkeyhint="send">
+        <p class="field-error" id="err-r-email"></p>
+      </div>
+      <div id="reset-step2" hidden>
+        <div class="field">
+          <label class="label" for="r-code">Код из письма</label>
+          <input class="input code-input" id="r-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" enterkeyhint="next">
+          <p class="field-error" id="err-r-code"></p>
+        </div>
+        <div class="field">
+          <label class="label" for="r-pass">Новый пароль</label>
+          <input class="input" id="r-pass" type="password" autocomplete="new-password" maxlength="128" enterkeyhint="go">
+          <p class="hint">Минимум 8 символов. Не только цифры и не слишком простой.</p>
+          <p class="field-error" id="err-r-pass"></p>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" id="reset-submit"><span id="reset-submit-text">Прислать код</span></button>
+      <div class="reset-links">
+        <button type="button" class="linklike" id="reset-again" hidden>Отправить код ещё раз</button>
+        <button type="button" class="linklike" id="reset-back">Назад ко входу</button>
+      </div>
+    </form>
     <p class="auth-foot faint small" id="foot-register" hidden>Создавая аккаунт, ты принимаешь <button type="button" class="linklike" data-doc="terms">условия</button> и <button type="button" class="linklike" data-doc="privacy">политику конфиденциальности</button>.</p>
   </div>
 </main>
@@ -143,11 +173,33 @@
 
     <div class="composer">
       <form class="composer-box" id="composer">
-        <label for="input" class="sr-only">Сообщение для Viggo</label>
-        <textarea id="input" rows="1" placeholder="Спроси о любой теме…" maxlength="4000" autocomplete="off" enterkeyhint="send"></textarea>
-        <button class="send" id="send" type="submit" aria-label="Отправить" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-        </button>
+        <div class="attach-row" id="attach-row" hidden></div>
+        <div class="composer-row" id="composer-row">
+          <button class="icon-btn attach-btn" id="attach" type="button" aria-label="Прикрепить фото или файл" data-tooltip="Фото или файл">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></svg>
+          </button>
+          <input type="file" id="file-input" multiple hidden
+                 accept="image/*,.pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml,.yaml,.yml,.py,.sql,.js,.ts,.jsx,.tsx,.html,.css,.java,.kt,.c,.h,.cpp,.hpp,.cs,.go,.rs,.php,.rb,.swift,.dart,.sh,.r,.ipynb,.log">
+          <label for="input" class="sr-only">Сообщение для Viggo</label>
+          <textarea id="input" rows="1" placeholder="Спроси о любой теме…" maxlength="4000" autocomplete="off" enterkeyhint="send"></textarea>
+          <button class="icon-btn mic-btn" id="mic" type="button" aria-label="Записать голосовое" data-tooltip="Голосовое">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+          <button class="send" id="send" type="submit" aria-label="Отправить" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+        <div class="rec-bar" id="rec-bar" hidden role="status" aria-live="polite">
+          <button class="icon-btn" id="rec-cancel" type="button" aria-label="Отменить запись">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-time" id="rec-time">0:00</span>
+          <span class="rec-label" id="rec-label">Говори — Viggo превратит запись в текст</span>
+          <button class="send" id="rec-stop" type="button" aria-label="Закончить запись">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+          </button>
+        </div>
       </form>
       <p class="composer-hint"><span class="hide-touch"><kbd>Enter</kbd> отправить · <kbd>Shift</kbd>+<kbd>Enter</kbd> новая строка · </span>Viggo может ошибаться</p>
     </div>
@@ -193,6 +245,11 @@
   </header>
   <div class="settings-body">
     <div class="settings-inner">
+      <div class="profile-head">
+        <span class="avatar avatar-lg" id="ph-initial" aria-hidden="true">V</span>
+        <span class="ph-text"><strong id="ph-name"></strong><span id="ph-email"></span></span>
+        <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
+      </div>
       <div class="tabs-row" role="tablist" aria-label="Разделы настроек">
         <button role="tab" id="tab-profile" aria-controls="sec-profile" aria-selected="true" type="button">Обучение</button>
         <button role="tab" id="tab-security" aria-controls="sec-security" aria-selected="false" tabindex="-1" type="button">Аккаунт</button>
@@ -210,14 +267,18 @@
           </div>
           <div class="field">
             <span class="label" id="lbl-level">Уровень</span>
-            <div class="segmented" role="group" aria-labelledby="lbl-level" data-field="level">
-              <button type="button" data-value="beginner">Начинающий</button><button type="button" data-value="intermediate">Средний</button><button type="button" data-value="advanced">Продвинутый</button>
+            <div class="choice-list" role="radiogroup" aria-labelledby="lbl-level" data-field="level">
+              <button type="button" role="radio" data-value="beginner"><b>Начинающий</b><span>Объясняю с нуля, без сложных терминов</span></button>
+              <button type="button" role="radio" data-value="intermediate"><b>Средний</b><span>Основы знаешь — идём глубже</span></button>
+              <button type="button" role="radio" data-value="advanced"><b>Продвинутый</b><span>Коротко, по делу, с тонкостями</span></button>
             </div>
           </div>
           <div class="field">
             <span class="label" id="lbl-style">Как объяснять</span>
-            <div class="segmented" role="group" aria-labelledby="lbl-style" data-field="answer_style">
-              <button type="button" data-value="steps">По шагам</button><button type="button" data-value="short">Кратко</button><button type="button" data-value="detailed">Подробно</button>
+            <div class="choice-list" role="radiogroup" aria-labelledby="lbl-style" data-field="answer_style">
+              <button type="button" role="radio" data-value="steps"><b>По шагам</b><span>Разбираю по пунктам, шаг за шагом</span></button>
+              <button type="button" role="radio" data-value="short"><b>Кратко</b><span>Только главное, без лишнего</span></button>
+              <button type="button" role="radio" data-value="detailed"><b>Подробно</b><span>С примерами и пояснениями</span></button>
             </div>
           </div>
           <div class="field">
@@ -232,7 +293,7 @@
             <p class="hint">Viggo учитывает цели в каждом ответе.</p>
           </div>
           <label class="check"><input type="checkbox" id="s-auto"><span><strong>Запоминать факты из чата</strong>Например, что ты изучаешь и что даётся трудно. Список всегда можно открыть и почистить.</span></label>
-          <div class="set-row"><span></span><button class="btn btn-primary" type="submit" id="profile-save">Сохранить</button></div>
+          <p class="hint">Изменения сохраняются сами.</p>
         </form>
         <div class="set-card">
           <h2>Оформление</h2>
@@ -351,6 +412,11 @@
     <button class="icon-btn" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="modal-body"><p id="doc-text"></p></div>
+</dialog>
+
+<dialog class="modal image-modal" id="image-dlg" aria-label="Фото">
+  <button class="icon-btn image-close" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img id="image-full" alt="">
 </dialog>
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>

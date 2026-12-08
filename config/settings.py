@@ -212,6 +212,8 @@ MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME).strip()  # id модели у 
 FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").strip().rstrip("/")
 FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "").strip()
 FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "").strip()
+VISION_MODEL = os.environ.get("VISION_MODEL", "qwen/qwen3.8-27b").strip()   # модель, которая видит фото
+SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "whisper-large-v3-turbo").strip()  # распознавание голосовых
 MODEL_TIMEOUT = int(os.environ.get("MODEL_TIMEOUT", "55"))
 
 # ---------- Приложения ----------
@@ -224,6 +226,17 @@ ANDROID_CERT_SHA256 = env_list(
 )
 # Когда приложения выйдут: APP_ONLY=1 — чат и регистрация только в приложении, браузер ведёт на /download/
 APP_ONLY = env_bool("APP_ONLY", False)
+
+# Почта для кодов восстановления пароля. Для Gmail: EMAIL_HOST_USER = адрес,
+# EMAIL_HOST_PASSWORD = «пароль приложения» из настроек аккаунта Google (не обычный пароль).
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").replace(" ", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", f"Viggo <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "Viggo <noreply@viggo.local>")
+EMAIL_READY = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 
 # Откуда приходят запросы приложений (их интерфейс зашит в сборку, см. config/cors.py)
 APP_ORIGINS = set(filter(None, (o.strip() for o in os.environ.get(

@@ -9,15 +9,18 @@ from django.db import transaction
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
 from . import ai, subjects
-from .models import Conversation, MemoryFact, Message, TopicProgress
+from .models import Attachment, Conversation, MemoryFact, Message, TopicProgress
+from . import files as filetools
 
 MAX_MESSAGE = 4000
+MAX_FILES = 5
 log = logging.getLogger("viggo.chat")
 
 
@@ -28,10 +31,18 @@ class ConversationSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at")
 
 
+class AttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Attachment
+        fields = ("id", "kind", "name", "mime", "size")
+
+
 class MessageSerializer(serializers.ModelSerializer):
+    attachments = AttachmentSerializer(many=True, read_only=True)
+
     class Meta:
         model = Message
-        fields = ("id", "role", "content", "created_at", "is_demo")
+        fields = ("id", "role", "content", "created_at", "is_demo", "attachments")
 
 
 class FactSerializer(serializers.ModelSerializer):
@@ -41,7 +52,14 @@ class FactSerializer(serializers.ModelSerializer):
 
 
 class SendSerializer(serializers.Serializer):
-    content = serializers.CharField(max_length=MAX_MESSAGE, trim_whitespace=True)
+    content = serializers.CharField(max_length=MAX_MESSAGE, trim_whitespace=True, allow_blank=True, required=False, default="")
+    attachments = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=MAX_FILES)
+
+    def validate(self, data):
+        if not data.get("content") and not data.get("attachments"):
+            raise serializers.ValidationError({"content": "Напиши сообщение или прикрепи файл"})
+        return data
+
     # Случайный id из приложения: повторная отправка того же сообщения не создаёт дубль
     client_id = serializers.RegexField(r"^[A-Za-z0-9-]{8,40}$", required=False, allow_blank=True)
 
@@ -85,8 +103,9 @@ class MessagesView(SecureAPIView):
 
     def get(self, request, pk):
         conv = own_conversation(request, pk)
+        msgs = conv.messages.prefetch_related("attachments")[:500]
         return Response({"conversation": ConversationSerializer(conv).data,
-                         "messages": MessageSerializer(conv.messages.all()[:500], many=True).data})
+                         "messages": MessageSerializer(msgs, many=True).data})
 
     def post(self, request, pk):
         conv = own_conversation(request, pk)
@@ -105,12 +124,17 @@ class MessagesView(SecureAPIView):
                     return Response(reply_payload(conv, prev, answer, []), status=status.HTTP_200_OK)
                 return Response(reply_payload(conv, prev, answer_for(conv, user), []), status=status.HTTP_201_CREATED)
 
+        att_ids = s.validated_data.get("attachments") or []
+        files = list(Attachment.objects.filter(id__in=att_ids, user=user, message__isnull=True))
+        if len(files) != len(set(att_ids)):
+            return Response({"error": "Вложение не найдено. Прикрепи файл ещё раз."}, status=400)
         with transaction.atomic():
             user_msg = Message.objects.create(conversation=conv, role="user", content=text, client_id=client_id)
+            Attachment.objects.filter(id__in=[a.id for a in files]).update(message=user_msg)
             if not conv.title:
-                conv.title = text[:60]
+                conv.title = (text or ("Фото" if files and files[0].kind == "image" else files[0].name))[:60]
             if conv.subject in ("", "other"):
-                found = subjects.detect(text)
+                found = subjects.detect(" ".join([text] + [f"{a.name} {a.text[:2000]}" for a in files]))
                 if found != conv.subject:
                     conv.subject = found
                     conv.save(update_fields=["subject"])
@@ -128,9 +152,32 @@ def context_for(conv, user):
     facts = list(user.memory.values_list("text", flat=True))
     user._topics = list(user.topics.all()[:60])  # свежие темы — для подсказки модели
     # Демо-ответы в контекст модели не попадают
-    history = [{"role": m.role, "content": m.content}
-               for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
+    recent = list(conv.messages.filter(is_demo=False).prefetch_related("attachments")
+                  .order_by("-created_at", "-id")[: ai.HISTORY_LIMIT])[::-1]
+    history = [{"role": m.role, "content": with_files(m, full=(i == len(recent) - 1))} for i, m in enumerate(recent)]
     return facts, history
+
+
+def with_files(msg, full):
+    """Текст сообщения + содержимое прикреплённых файлов. Старые файлы укорачиваем, чтобы не тратить контекст."""
+    parts = [msg.content] if msg.content else []
+    for a in msg.attachments.all():
+        if a.kind == "image":
+            parts.append(f"[Фото «{a.name}»]")
+        elif a.text:
+            limit = 12000 if full else 2000
+            body = a.text if len(a.text) <= limit else a.text[:limit] + "\n…(дальше файл обрезан)"
+            parts.append(f"[Файл «{a.name}»]\n```\n{body}\n```")
+        else:
+            parts.append(f"[Файл «{a.name}»: текст не найден — возможно, это скан]")
+    return "\n\n".join(parts) or "(пустое сообщение)"
+
+
+def image_urls(msg):
+    """Фото последнего сообщения в виде data:URL — для модели со зрением."""
+    import base64
+    return [f"data:{a.mime};base64,{base64.b64encode(bytes(a.data)).decode()}"
+            for a in msg.attachments.all() if a.kind == "image" and a.data]
 
 
 def stream_answer(conv, user, user_msg, learned):
@@ -141,6 +188,8 @@ def stream_answer(conv, user, user_msg, learned):
     """
     facts, history = context_for(conv, user)
     system = ai.build_system_prompt(user, facts, user._topics)
+    images = image_urls(user_msg)
+    start = {"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned}  # БД — до асинхронной части
 
     def line(obj):
         return (json.dumps(obj, ensure_ascii=False) + "\n").encode()
@@ -159,10 +208,10 @@ def stream_answer(conv, user, user_msg, learned):
 
     async def events():
         # Асинхронно: пока модель пишет ответ одному ученику, сервер отвечает другим
-        yield line({"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned})
+        yield line(start)
         parts, result = [], {}
         try:
-            async for piece in ai.astream_model(system, history, result):
+            async for piece in ai.astream_model(system, history, result, images=images):
                 parts.append(piece)
                 yield line({"type": "delta", "text": piece})
         except Exception:  # неожиданная ошибка посреди ответа — сохраняем то, что есть
@@ -392,3 +441,75 @@ class ProgressView(SecureAPIView):
             "subject_names": subjects.NAMES,
             "topics": TopicSerializer(user.topics.all()[:60], many=True).data,
         })
+
+
+
+class UploadView(SecureAPIView):
+    """Принимает вложение. Фото и файлы ждут отправки сообщения; голосовое сразу становится текстом."""
+    parser_classes = [MultiPartParser]
+
+    def get_throttles(self):
+        self.throttle_scope = "chat"
+        return [ScopedRateThrottle(), UserRateThrottle()]
+
+    def post(self, request):
+        f = request.FILES.get("file")
+        if not f:
+            return Response({"error": "Файл не получен. Попробуй ещё раз."}, status=400)
+        if f.size > filetools.MAX_UPLOAD:
+            return Response({"error": "Файл больше 4 МБ. Сожми его или пришли часть."}, status=413)
+        name = filetools.safe_name(f.name)
+        mime = (f.content_type or "application/octet-stream")[:100]
+        try:
+            kind = filetools.kind_of(name, mime)
+            raw = f.read()
+            if kind == "audio":
+                text = ai.transcribe(raw, name, mime)
+                if text is None:
+                    return Response({"error": "Не получилось распознать голосовое. Попробуй ещё раз или напиши текстом."}, status=502)
+                if not text:
+                    return Response({"error": "В записи не слышно слов. Говори чуть громче и ближе к микрофону."}, status=422)
+                return Response({"transcript": text[:MAX_MESSAGE]})
+            # Неотправленные вложения старше суток — мусор: убираем
+            from datetime import timedelta
+            from django.utils import timezone
+            request.user.attachments.filter(message__isnull=True,
+                                            created_at__lt=timezone.now() - timedelta(days=1)).delete()
+            if kind == "image":
+                if f.size > filetools.MAX_IMAGE:
+                    return Response({"error": "Фото слишком большое. Попробуй другое."}, status=413)
+                if not looks_like_image(raw):
+                    raise filetools.Rejected("Это не похоже на фото. Подойдут JPG, PNG и WebP.")
+                att = Attachment.objects.create(user=request.user, kind="image", name=name, mime=mime,
+                                                size=len(raw), data=raw)
+            else:
+                text = filetools.extract_text(name, raw)
+                att = Attachment.objects.create(user=request.user, kind="file", name=name, mime=mime,
+                                                size=len(raw), text=text)
+        except filetools.Rejected as e:
+            return Response({"error": str(e)}, status=415)
+        data = AttachmentSerializer(att).data
+        if att.kind == "file" and not att.text:
+            data["warning"] = "В файле не нашлось текста (возможно, это скан). Viggo увидит только название."
+        return Response({"attachment": data}, status=201)
+
+
+def looks_like_image(raw):
+    return raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[:4] == b"GIF8" or \
+        (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+
+
+class AttachmentView(SecureAPIView):
+    """Отдаёт фото только владельцу. Файлы не отдаём обратно — у ученика они и так есть."""
+
+    def get(self, request, pk):
+        from django.http import HttpResponse
+        att = get_object_or_404(Attachment, pk=pk, user=request.user, kind="image")
+        resp = HttpResponse(bytes(att.data), content_type=att.mime)
+        resp["Cache-Control"] = "private, max-age=86400"
+        resp["X-Content-Type-Options"] = "nosniff"
+        return resp
+
+    def delete(self, request, pk):
+        get_object_or_404(Attachment, pk=pk, user=request.user, message__isnull=True).delete()
+        return Response(status=204)

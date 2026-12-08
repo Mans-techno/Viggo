@@ -112,6 +112,44 @@
     });
   }
 
+  // Загрузка вложения (multipart). Для голосовых сервер сразу возвращает расшифровку.
+  function uploadOnce(file, name) {
+    var fd = new FormData(); fd.append('file', file, name || file.name || 'file');
+    var headers = { 'Accept': 'application/json', 'X-Viggo-Client': 'app' };
+    if (tokens) headers['Authorization'] = 'Bearer ' + tokens.access;
+    return fetch(BASE + '/api/upload/', { method: 'POST', headers: headers, body: fd, credentials: 'omit', cache: 'no-store' })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (r.status === 413 && !data.error) data.error = 'Файл больше 4 МБ. Сожми его или пришли часть.';
+          return { ok: r.ok, status: r.status, data: data || {} };
+        });
+      })
+      .catch(function () { return { ok: false, status: 0, data: { error: navigator.onLine ? 'Не получилось загрузить файл. Попробуй ещё раз.' : 'Нет интернета. Проверь подключение.' } }; });
+  }
+  function upload(file, name) {
+    return uploadOnce(file, name).then(function (r) {
+      if (r.status === 401 && tokens) return refresh().then(function (ok) { return ok ? uploadOnce(file, name) : r; });
+      return r;
+    });
+  }
+  // Фото из чата: доступны только владельцу, поэтому грузим с токеном и показываем как blob
+  var blobCache = {};
+  function imageUrl(id) {
+    if (blobCache[id]) return blobCache[id];
+    var get = function () {
+      return fetch(BASE + '/api/attachments/' + id + '/', { headers: tokens ? { 'Authorization': 'Bearer ' + tokens.access, 'X-Viggo-Client': 'app' } : {}, credentials: 'omit' });
+    };
+    blobCache[id] = get().then(function (r) {
+      if (r.status === 401 && tokens) return refresh().then(function (ok) { return ok ? get() : r; });
+      return r;
+    }).then(function (r) {
+      if (!r.ok) throw new Error('image ' + r.status);
+      return r.blob();
+    }).then(function (b) { return URL.createObjectURL(b); })
+      .catch(function (e) { delete blobCache[id]; throw e; });
+    return blobCache[id];
+  }
+
   function toast(text, kind) { if (window.ViggoUI) window.ViggoUI.toast(text, kind === 'error' ? 'error' : (kind || 'info')); }
 
   function showFieldErrors(form, data, map) {
@@ -133,6 +171,16 @@
     patch: function (u, b) { return request('PATCH', u, b); },
     del: function (u) { return request('DELETE', u); },
     stream: stream,
+    upload: upload,
+    imageUrl: imageUrl,
+    // Восстановление пароля без входа
+    resetRequest: function (email) { return raw('POST', '/api/auth/reset/request/', { email: email }); },
+    resetConfirm: function (data) {
+      return raw('POST', '/api/auth/reset/confirm/', data).then(function (r) {
+        if (r.ok && r.data.access) setTokens(r.data.access, r.data.refresh);
+        return r;
+      });
+    },
     // Вход и регистрация: токены приходят в теле ответа
     signIn: function (mode, data) {
       return raw('POST', '/api/auth/' + mode + '/', data).then(function (r) {

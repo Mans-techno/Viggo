@@ -669,3 +669,139 @@ def test_clean_topic_rejects_junk():
     assert clean_topic({"topic": "null"}) is None
     t = clean_topic({"topic": "  «Циклы for»  ", "subject": "hack", "signal": "weird", "mistake": "x"})
     assert t == {"topic": "Циклы for", "subject": "other", "signal": "asked", "mistake": ""}
+
+
+# ---------- Вложения ----------
+def upload(c, name, data, mime):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    return c.post("/api/upload/", {"file": SimpleUploadedFile(name, data, content_type=mime)},
+                  HTTP_X_CSRFTOKEN=c.cookies["csrftoken"].value)
+
+
+PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+       b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+
+
+def test_file_text_reaches_model_and_message(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    seen = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        if body.get("stream"):
+            seen.append(body["messages"][-1]["content"])
+            return httpx.Response(200, content=sse(["Ок"]))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    r = upload(c, "query.sql", "SELECT name FROM users;".encode(), "application/sql")
+    assert r.status_code == 201
+    att = r.json()["attachment"]
+    assert att["kind"] == "file" and att["name"] == "query.sql"
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    ev = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Что не так?", "attachments": [att["id"]]}))
+    assert "SELECT name FROM users;" in seen[-1] and "[Файл «query.sql»]" in seen[-1]
+    msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
+    assert msgs[0]["attachments"][0]["name"] == "query.sql"
+    # Чужое или уже использованное вложение прикрепить нельзя
+    again = post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "ещё", "attachments": [att["id"]]})
+    assert again.status_code == 400
+
+
+def test_photo_is_sent_to_vision_model_and_falls_back(settings, monkeypatch):
+    import httpx
+    from django.core.cache import cache
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    settings.VISION_MODEL = "qwen/qwen3.8-27b"
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        if not body.get("stream"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+        calls.append(body)
+        if body["model"] == "qwen/qwen3.8-27b" and len(calls) == 1:
+            return httpx.Response(200, content=sse(["Вижу фото"]))
+        if isinstance(body["messages"][-1]["content"], list):
+            return httpx.Response(400, json={"error": {"message": "image input not supported"}})
+        return httpx.Response(200, content=sse(["Не вижу фото"]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    att = upload(c, "photo.png", PNG, "image/png").json()["attachment"]
+    assert att["kind"] == "image"
+    assert c.get(f"/api/attachments/{att['id']}/").content == PNG  # владелец видит своё фото
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    url = f"/api/conversations/{conv['id']}/messages/?stream=1"
+    done = next(e for e in read_events(post(c, url, {"attachments": [att["id"]]})) if e["type"] == "done")
+    assert done["assistant_message"]["content"] == "Вижу фото"
+    parts = calls[0]["messages"][-1]["content"]
+    assert parts[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    # Модель перестала принимать фото — отвечаем без него и честно об этом говорим
+    att2 = upload(c, "photo2.png", PNG, "image/png").json()["attachment"]
+    done = next(e for e in read_events(post(c, url, {"content": "А это?", "attachments": [att2["id"]]})) if e["type"] == "done")
+    assert done["assistant_message"]["content"] == "Не вижу фото"
+    assert "посмотреть его сейчас не получилось" in calls[-1]["messages"][-1]["content"]
+    assert cache.get("viggo:vision-off") is True
+    # Чужое фото недоступно
+    other = client(); register(other, email="other@example.com")
+    assert other.get(f"/api/attachments/{att['id']}/").status_code == 404
+
+
+def test_voice_becomes_text(settings, monkeypatch):
+    from learning import ai
+    settings.MODEL_API_URL = "https://api.example.com/v1"
+    got = {}
+
+    def fake_post(url, headers=None, timeout=None, files=None, data=None, **kw):
+        got.update(url=url, model=data["model"])
+        return FakeResp(200, {"text": " Что такое JOIN? "})
+
+    monkeypatch.setattr(ai.requests, "post", fake_post)
+    c = client(); register(c)
+    r = upload(c, "voice.webm", b"\x1aE\xdf\xa3fake", "audio/webm")
+    assert r.status_code == 200 and r.json() == {"transcript": "Что такое JOIN?"}
+    assert got["url"].endswith("/audio/transcriptions") and got["model"] == "whisper-large-v3-turbo"
+
+
+def test_upload_rejects_bad_files():
+    c = client(); register(c)
+    assert upload(c, "virus.exe", b"MZ", "application/x-msdownload").status_code == 415
+    assert upload(c, "fake.png", b"not an image", "image/png").status_code == 415
+    big = upload(c, "big.txt", b"x" * (4 * 1024 * 1024 + 10), "text/plain")
+    assert big.status_code == 413
+
+
+# ---------- Восстановление пароля ----------
+def test_password_reset_by_email_code(settings):
+    import re as _re
+    from django.core import mail
+    settings.EMAIL_READY = True
+    c = client(); register(c)
+    anon = Client()
+    r = anon.post("/api/auth/reset/request/", data=json.dumps({"email": "amir@example.com"}), content_type="application/json",
+                  HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 200 and len(mail.outbox) == 1
+    code = _re.search(r"\b(\d{6})\b", mail.outbox[0].body).group(1)
+    # Неизвестный email — тот же ответ, письма нет
+    r = anon.post("/api/auth/reset/request/", data=json.dumps({"email": "nobody@example.com"}), content_type="application/json",
+                  HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 200 and len(mail.outbox) == 1
+
+    def confirm(code_, pwd="NewSup3rPass!x"):
+        return anon.post("/api/auth/reset/confirm/", data=json.dumps({"email": "amir@example.com", "code": code_, "new_password": pwd}),
+                         content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    assert confirm("000000" if code != "000000" else "111111").status_code == 400
+    ok = confirm(code)
+    assert ok.status_code == 200 and ok.json()["access"]
+    assert confirm(code).status_code == 400  # код одноразовый
+    assert c.get("/api/auth/me/").status_code == 401  # старый вход закрыт
+
+
+def test_password_reset_off_without_mail(settings):
+    settings.EMAIL_READY = False
+    r = Client().post("/api/auth/reset/request/", data=json.dumps({"email": "a@b.c"}), content_type="application/json",
+                      HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 503 and "Telegram" in r.json()["error"]

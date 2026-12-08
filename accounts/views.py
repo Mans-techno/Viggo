@@ -1,4 +1,19 @@
 from functools import wraps
+import logging
+import re
+import secrets
+from datetime import timedelta
+
+from django.contrib.auth import password_validation
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.utils import timezone
+
+from .models import PasswordResetCode, User
+
+log = logging.getLogger("viggo.auth")
 
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -150,3 +165,76 @@ class DeleteAccountView(AuthThrottled):
         blacklist_all(request.user)
         request.user.delete()
         return clear_token_cookies(Response({"ok": True}))
+
+
+# ---------- Восстановление пароля по коду из письма ----------
+def _reset_unavailable():
+    return Response({"error": "Восстановление по почте пока не включено. Напиши в Telegram @Mansch1k — поможем."},
+                    status=503)
+
+
+class ResetRequestView(AuthThrottled):
+    """Шлёт 6-значный код на почту. Ответ одинаковый, есть такой email или нет."""
+
+    def post(self, request):
+        if not settings.EMAIL_READY:
+            return _reset_unavailable()
+        email = str(request.data.get("email", "")).strip().lower()[:254]
+        if "@" not in email:
+            return Response({"fields": {"email": "Проверь email"}}, status=400)
+        if cache.get("viggo:reset-sent:" + email):
+            return Response({"error": "Код уже отправлен. Новый можно запросить через минуту."}, status=429)
+        cache.set("viggo:reset-sent:" + email, True, 60)
+        user = User.objects.filter(email=email, is_active=True).first()
+        if user:
+            code = f"{secrets.randbelow(10**6):06d}"
+            user.reset_codes.all().delete()
+            PasswordResetCode.objects.create(user=user, code_hash=make_password(code))
+            try:
+                send_mail(
+                    "Код для входа в Viggo",
+                    f"Привет, {user.name}!\n\nТвой код для смены пароля: {code}\n\n"
+                    f"Он действует {PasswordResetCode.TTL_MINUTES} минут. Если это был не ты — просто ничего не делай, "
+                    "пароль останется прежним.\n\nViggo",
+                    None, [email],
+                )
+            except Exception:
+                log.exception("Не удалось отправить письмо с кодом")
+                user.reset_codes.all().delete()
+                return Response({"error": "Не получилось отправить письмо. Попробуй позже или напиши в Telegram @Mansch1k."},
+                                status=502)
+        return Response({"ok": True})
+
+
+class ResetConfirmView(AuthThrottled):
+    """Проверяет код и ставит новый пароль. После этого все старые входы закрываются."""
+
+    def post(self, request):
+        if not settings.EMAIL_READY:
+            return _reset_unavailable()
+        email = str(request.data.get("email", "")).strip().lower()[:254]
+        code = re.sub(r"\D", "", str(request.data.get("code", "")))[:6]
+        new_password = str(request.data.get("new_password", ""))[:128]
+        bad = Response({"fields": {"code": "Неверный или устаревший код. Запроси новый."}}, status=400)
+        user = User.objects.filter(email=email, is_active=True).first()
+        entry = user.reset_codes.order_by("-created_at").first() if user else None
+        if not entry or len(code) != 6:
+            return bad
+        if timezone.now() - entry.created_at > timedelta(minutes=PasswordResetCode.TTL_MINUTES) \
+                or entry.attempts >= PasswordResetCode.MAX_ATTEMPTS:
+            entry.delete()
+            return bad
+        if not check_password(code, entry.code_hash):
+            entry.attempts += 1
+            entry.save(update_fields=["attempts"])
+            return bad
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as e:
+            return Response({"fields": {"new_password": " ".join(e.messages)}}, status=400)
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        user.reset_codes.all().delete()
+        blacklist_all(user)
+        resp = Response({"user": UserSerializer(user).data})
+        return deliver(request, resp, *issue_tokens(user))

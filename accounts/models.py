@@ -42,6 +42,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
+    # Входы, выданные раньше этого момента, недействительны (смена или сброс пароля)
+    tokens_valid_after = models.DateTimeField(null=True, blank=True)
 
     # Настройки обучения
     level = models.CharField(max_length=16, choices=Level.choices, default=Level.BEGINNER)
@@ -56,3 +58,14 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class PasswordResetCode(models.Model):
+    """Код для восстановления пароля. Храним только хэш; код живёт 15 минут и выдерживает 5 попыток."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reset_codes")
+    code_hash = models.CharField(max_length=128)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    TTL_MINUTES = 15
+    MAX_ATTEMPTS = 5

@@ -29,6 +29,9 @@ class _Base(JWTAuthentication):
         user = self.get_user(validated)
         if not user or not user.is_active:
             return None
+        cutoff = user.tokens_valid_after
+        if cutoff and int(validated.get("iat", 0)) < int(cutoff.timestamp()):
+            return None  # вход выдан до смены пароля
         return user, validated
 
     def authenticate_header(self, request):

@@ -353,7 +353,19 @@ def _async_client():
     return _client
 
 
-async def astream_model(system_prompt, history, result):
+IMAGE_NOTE = ("\n\n(Ученик прикрепил фото, но посмотреть его сейчас не получилось. "
+              "Скажи об этом и попроси описать фото или переписать текст с него.)")
+
+
+def with_images(messages, images):
+    """Последнее сообщение ученика вместе с фото — в формате, который понимают модели со зрением."""
+    last = messages[-1]
+    parts = [{"type": "text", "text": last["content"] or "Что на фото?"}]
+    parts += [{"type": "image_url", "image_url": {"url": url}} for url in images]
+    return messages[:-1] + [{"role": "user", "content": parts}]
+
+
+async def astream_model(system_prompt, history, result, images=None):
     """Асинхронно отдаёт ответ модели по кусочкам.
 
     Пока один ученик ждёт ответа, тот же сервер обслуживает остальных: ожидание модели
@@ -361,21 +373,37 @@ async def astream_model(system_prompt, history, result):
     (пусто, если ни один провайдер не ответил). Если провайдер падает до первого кусочка,
     пробуем следующий; если посреди ответа — останавливаемся.
     """
-    messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
+    base_messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
     client = _async_client()
+    vision = bool(images) and not await sync_to_async(cache.get)("viggo:vision-off")
+    if images and not vision:
+        result["no_vision"] = True
     for p in providers():
         sent, model = False, p["model"]
         try:
             model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
             strip_reasoning = switched = False
             while True:
-                payload = build_payload(model, messages, history, stream=True)
+                if vision:
+                    use_model, messages = settings.VISION_MODEL, with_images(base_messages, images)
+                elif images:
+                    use_model = model
+                    messages = base_messages[:-1] + [{"role": "user", "content": base_messages[-1]["content"] + IMAGE_NOTE}]
+                else:
+                    use_model, messages = model, base_messages
+                payload = build_payload(use_model, messages, history, stream=True)
                 if strip_reasoning:  # провайдер не знает параметров рассуждения
                     payload.pop("reasoning_effort", None)
                     payload.pop("include_reasoning", None)
                 async with client.stream("POST", p["base"] + "/chat/completions", json=payload, headers=_headers(p)) as r:
                     if r.status_code >= 400:
                         body = (await r.aread()).decode("utf-8", "replace")
+                        if vision and r.status_code in (400, 404, 413, 422):
+                            # Модель не видит картинки (или её нет) — отвечаем без фото и час не пробуем
+                            log.warning("Фото не принято моделью %s: HTTP %s %s", use_model, r.status_code, _provider_code(body))
+                            await sync_to_async(cache.set)("viggo:vision-off", True, 3600)
+                            vision, result["no_vision"] = False, True
+                            continue
                         if r.status_code == 404 and "model" in body and not switched:
                             switched = True
                             alt = await sync_to_async(pick_model)(p)
@@ -410,7 +438,7 @@ async def astream_model(system_prompt, history, result):
                 break
             if sent:
                 await sync_to_async(cache.set)(STATUS_CACHE_KEY, True, STATUS_TTL)
-                result["model"] = model
+                result["model"] = use_model
                 return
         except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
             log.warning("Провайдер %s не ответил (поток): %s %s", p["name"], type(e).__name__, str(e)[:120])
@@ -428,6 +456,23 @@ def _provider_code(body):
         return str(err.get("code") or err.get("type") or "")[:60]
     except (ValueError, AttributeError):
         return ""
+
+
+# ---------- Голосовые ----------
+def transcribe(raw, name, mime):
+    """Голосовое в текст через Whisper у провайдера. Возвращает текст или None."""
+    p = next(iter(providers()), None)
+    if not p:
+        return None
+    try:
+        r = requests.post(p["base"] + "/audio/transcriptions", headers=_headers(p), timeout=(5, 60),
+                          files={"file": (name, raw, mime or "audio/webm")},
+                          data={"model": settings.SPEECH_MODEL, "response_format": "json", "temperature": "0"})
+        r.raise_for_status()
+        return (r.json().get("text") or "").strip()
+    except (requests.RequestException, ValueError) as e:
+        log.warning("Голосовое не распознано: %s %s", type(e).__name__, _error_detail(e))
+        return None
 
 
 # ---------- Память о темах ----------

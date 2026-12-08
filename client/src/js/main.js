@@ -19,6 +19,8 @@
     $('me-email').textContent = u.email || '';
     $('me-initial').textContent = (u.name || 'V').charAt(0).toUpperCase();
     $('acc-email').textContent = 'Ты вошёл как ' + u.email;
+    $('ph-name').textContent = u.name || ''; $('ph-email').textContent = u.email || '';
+    $('ph-initial').textContent = (u.name || 'V').charAt(0).toUpperCase();
   }
 
   function show(name) {
@@ -88,6 +90,7 @@
     $('submit-text').textContent = reg ? 'Создать аккаунт' : 'Войти';
     $('foot-login').hidden = reg; $('foot-register').hidden = !reg;
     pass.setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+    $('forgot').hidden = reg;
     $('form-error').hidden = true;
     Viggo.showFieldErrors(form, {});
   }
@@ -152,6 +155,62 @@
     });
   });
 
+  /* ---------- Забыли пароль ---------- */
+  var rForm = $('reset-form'), rStep = 1;
+  function showReset(on) {
+    form.hidden = on; rForm.hidden = !on;
+    document.querySelector('.auth-switch').hidden = on;
+    $('foot-login').hidden = on || mode === 'register'; $('foot-register').hidden = on || mode !== 'register';
+    $('auth-title').textContent = on ? 'Новый пароль' : (mode === 'register' ? 'Создай аккаунт' : 'С возвращением');
+    $('auth-sub').textContent = on ? 'Пришлём код на почту — введёшь его и задашь новый пароль.' : $('auth-sub').textContent;
+    if (on) { setStep(1); $('r-email').value = $('email').value.trim(); $('r-email').focus(); }
+    else if (mode === 'login') setMode('login');
+  }
+  function setStep(n) {
+    rStep = n;
+    $('reset-step2').hidden = n !== 2;
+    $('reset-again').hidden = n !== 2;
+    $('r-email').readOnly = n === 2;
+    $('reset-submit-text').textContent = n === 2 ? 'Сменить пароль и войти' : 'Прислать код';
+    $('reset-error').hidden = true;
+    if (n === 1) $('reset-sent').hidden = true;
+  }
+  function sendCode() {
+    var email = $('r-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { Viggo.showFieldErrors(rForm, { fields: { 'r-email': 'Проверь email' } }); return Promise.resolve(); }
+    Viggo.showFieldErrors(rForm, {});
+    return Viggo.resetRequest(email).then(function (r) {
+      if (r.ok) {
+        $('reset-sent').textContent = 'Если аккаунт с адресом ' + email + ' есть, мы отправили на него код. Проверь и папку «Спам».';
+        $('reset-sent').hidden = false;
+        setStep(2); $('r-code').focus();
+      } else if (!Viggo.showFieldErrors(rForm, r.data, { email: 'r-email' })) {
+        $('reset-error').textContent = r.data.error || 'Не получилось отправить код. Попробуй позже.'; $('reset-error').hidden = false;
+      }
+    });
+  }
+  $('forgot').addEventListener('click', function () { showReset(true); });
+  $('reset-back').addEventListener('click', function () { showReset(false); });
+  $('reset-again').addEventListener('click', function () { sendCode(); });
+  $('r-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
+  rForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('reset-submit');
+    if (rStep === 1) { UI.busy(btn, true); sendCode().then(function () { UI.busy(btn, false); }); return; }
+    var code = $('r-code').value, pwd = $('r-pass').value, local = {};
+    if (code.length !== 6) local['r-code'] = 'Введи 6 цифр из письма';
+    if (pwd.length < 8) local['r-pass'] = 'Минимум 8 символов';
+    if (Object.keys(local).length) { Viggo.showFieldErrors(rForm, { fields: local }); return; }
+    UI.busy(btn, true);
+    Viggo.resetConfirm({ email: $('r-email').value.trim(), code: code, new_password: pwd }).then(function (r) {
+      UI.busy(btn, false);
+      if (r.ok) { setUser(r.data.user); $('r-pass').value = ''; showReset(false); location.hash = ''; route(); Viggo.toast('Пароль изменён', 'success'); return; }
+      if (!Viggo.showFieldErrors(rForm, r.data, { code: 'r-code', new_password: 'r-pass', email: 'r-email' })) {
+        $('reset-error').textContent = r.data.error || 'Не получилось. Попробуй ещё раз.'; $('reset-error').hidden = false;
+      }
+    });
+  });
+
   /* ---------- Настройки ---------- */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
   function selectTab(name) {
@@ -171,39 +230,69 @@
   });
 
   function segValue(field) {
-    var on = document.querySelector('[data-field="' + field + '"] [aria-pressed="true"]');
+    var on = document.querySelector('[data-field="' + field + '"] [aria-pressed="true"], [data-field="' + field + '"] [aria-checked="true"]');
     return on ? on.getAttribute('data-value') : undefined;
   }
   function segSet(group, value) {
-    group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === value)); });
+    var attr = group.classList.contains('choice-list') ? 'aria-checked' : 'aria-pressed';
+    group.querySelectorAll('button').forEach(function (b) { b.setAttribute(attr, String(b.getAttribute('data-value') === value)); });
   }
-  document.querySelectorAll('.segmented[data-field]').forEach(function (g) {
-    g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) segSet(g, b.getAttribute('data-value')); });
+  document.querySelectorAll('[data-field]').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      segSet(g, b.getAttribute('data-value')); saveSoon(0);
+    });
   });
 
   function fillForm(u) {
+    lastSaved = JSON.stringify({ name: u.name || '', goals: u.goals || '', auto_memory: !!u.auto_memory,
+      level: u.level, answer_style: u.answer_style, language: u.language });
     $('s-name').value = u.name || '';
     $('s-goals').value = u.goals || '';
     $('s-auto').checked = !!u.auto_memory;
-    document.querySelectorAll('.segmented[data-field]').forEach(function (g) { segSet(g, u[g.getAttribute('data-field')]); });
+    document.querySelectorAll('[data-field]').forEach(function (g) { segSet(g, u[g.getAttribute('data-field')]); });
   }
   function fillSettings() {
     if (me) fillForm(me);
-    Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) { setUser(r.data.user); fillForm(r.data.user); } });
+    Viggo.get('/api/auth/me/').then(function (r) {
+      if (!r.ok) return;
+      setUser(r.data.user);
+      // Не затираем то, что человек уже начал менять
+      var busy = saveTimer || document.activeElement === $('s-name') || document.activeElement === $('s-goals');
+      if (!busy) fillForm(r.data.user);
+    });
   }
 
-  $('profile-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var f = this, btn = $('profile-save');
-    var body = { name: $('s-name').value.trim(), goals: $('s-goals').value.trim(), auto_memory: $('s-auto').checked,
+  // Автосохранение: выбор — сразу, текст — после паузы в наборе
+  var saveTimer = null, lastSaved = '';
+  function profileBody() {
+    return { name: $('s-name').value.trim(), goals: $('s-goals').value.trim(), auto_memory: $('s-auto').checked,
       level: segValue('level'), answer_style: segValue('answer_style'), language: segValue('language') };
-    UI.busy(btn, true);
+  }
+  function saveSoon(delay) { clearTimeout(saveTimer); saveTimer = setTimeout(saveProfile, delay); }
+  function saveProfile() {
+    saveTimer = null;
+    var body = profileBody(), key = JSON.stringify(body), st = $('save-state'), f = $('profile-form');
+    if (key === lastSaved) return;
+    if (body.name.length < 2) { Viggo.showFieldErrors(f, { fields: { 's-name': 'Имя — хотя бы 2 буквы' } }); return; }
+    st.className = 'save-state'; st.textContent = 'Сохраняю…';
     Viggo.patch('/api/auth/me/', body).then(function (r) {
-      UI.busy(btn, false);
-      if (r.ok) { setUser(r.data.user); Viggo.showFieldErrors(f, {}); Viggo.toast('Настройки сохранены', 'success'); }
-      else if (!Viggo.showFieldErrors(f, r.data, { name: 's-name' })) Viggo.toast(r.data.error || 'Не удалось сохранить', 'error');
+      if (r.ok) {
+        lastSaved = key; setUser(r.data.user); Viggo.showFieldErrors(f, {});
+        st.className = 'save-state is-ok'; st.textContent = 'Сохранено';
+        setTimeout(function () { if (st.textContent === 'Сохранено') st.textContent = ''; }, 2000);
+      } else {
+        st.textContent = '';
+        if (!Viggo.showFieldErrors(f, r.data, { name: 's-name' })) Viggo.toast(r.data.error || 'Не удалось сохранить', 'error');
+      }
     });
-  });
+  }
+  $('profile-form').addEventListener('submit', function (e) { e.preventDefault(); saveSoon(0); });
+  $('s-name').addEventListener('input', function () { saveSoon(900); });
+  $('s-goals').addEventListener('input', function () { saveSoon(900); });
+  $('s-name').addEventListener('blur', function () { saveSoon(0); });
+  $('s-goals').addEventListener('blur', function () { saveSoon(0); });
+  $('s-auto').addEventListener('change', function () { saveSoon(0); });
 
   function markTheme() {
     var t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';

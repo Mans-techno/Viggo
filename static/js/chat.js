@@ -39,6 +39,7 @@
   var convs = [];
   var activeId = null;
   var sending = false;
+  var pending = [];  // вложения, которые ещё не отправлены
   var facts = [];
 
   var thread = $('thread'), scroll = $('scroll'), input = $('input'), sendBtn = $('send');
@@ -150,9 +151,33 @@
     thread.appendChild(w);
   }
 
-  function userNode(text, animate) {
+  function fileSize(n) { return n < 1024 ? n + ' Б' : n < 1048576 ? Math.round(n / 1024) + ' КБ' : (n / 1048576).toFixed(1).replace('.', ',') + ' МБ'; }
+  function extOf(name) { var m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); return m ? m[1] : 'файл'; }
+
+  function photoButton(a) {
+    var b = el('button', 'msg-photo'); b.type = 'button'; b.setAttribute('aria-label', 'Открыть фото ' + a.name);
+    var img = el('img'); img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
+    var src = a.localUrl ? Promise.resolve(a.localUrl) : (Viggo.imageUrl ? Viggo.imageUrl(a.id) : Promise.reject());
+    src.then(function (url) { img.src = url; b.onclick = function () { openImage(url); }; }, function () { b.classList.add('is-broken'); });
+    return b;
+  }
+  function openImage(url) {
+    var dlg = $('image-dlg'); if (!dlg) return;
+    $('image-full').src = url; UI.openModal('image-dlg');
+  }
+
+  function userNode(text, animate, atts) {
     var m = el('div', 'msg user' + (animate ? ' is-new' : ''));
-    m.appendChild(el('div', 'bubble', text));
+    if (atts && atts.length) {
+      var box = el('div', 'msg-files');
+      atts.forEach(function (a) {
+        if (a.kind === 'image') { box.appendChild(photoButton(a)); return; }
+        var f = el('div', 'msg-file'); f.appendChild(el('b', null, a.name)); f.appendChild(el('span', null, fileSize(a.size)));
+        box.appendChild(f);
+      });
+      m.appendChild(box);
+    }
+    if (text) m.appendChild(el('div', 'bubble', text));
     return m;
   }
 
@@ -230,7 +255,7 @@
       setUrl(id);
       var msgs = r.data.messages || [];
       if (!msgs.length) { welcome(); return; }
-      msgs.forEach(function (m) { thread.appendChild(m.role === 'user' ? userNode(m.content) : aiNode(m)); });
+      msgs.forEach(function (m) { thread.appendChild(m.role === 'user' ? userNode(m.content, false, m.attachments) : aiNode(m)); });
       markLast();
       toBottom(true);
     });
@@ -242,7 +267,14 @@
     sendBtn.setAttribute('aria-busy', on ? 'true' : 'false');
     updateSend();
   }
-  function updateSend() { sendBtn.disabled = sending || !input.value.trim(); }
+  function updateSend() {
+    var uploading = pending.some(function (a) { return a.state === 'uploading'; });
+    var ready = pending.some(function (a) { return a.state === 'ready'; });
+    var hasText = !!input.value.trim();
+    sendBtn.disabled = sending || uploading || (!hasText && !ready);
+    var mic = $('mic');
+    if (mic) { mic.hidden = hasText || pending.length > 0; sendBtn.hidden = !mic.hidden && !sending; }
+  }
 
   function ensureConv() {
     if (activeId) return Promise.resolve(activeId);
@@ -257,13 +289,139 @@
 
   function send() {
     var text = input.value.trim();
-    if (!text || sending) return;
+    var ready = pending.filter(function (a) { return a.state === 'ready'; });
+    if ((!text && !ready.length) || sending) return;
+    if (pending.some(function (a) { return a.state === 'uploading'; })) { toast('Подожди, файл ещё загружается', 'info'); return; }
     if (!navigator.onLine) { toast('Нет интернета. Проверь подключение и попробуй снова.', 'error'); return; }
     if (thread.querySelector('.welcome')) thread.textContent = '';
-    input.value = ''; autosize();
-    thread.appendChild(userNode(text, true));
+    input.value = ''; pending = []; renderPending(); autosize();
+    thread.appendChild(userNode(text, true, ready));
     toBottom(true);
-    deliver(text, uid());
+    deliver(text, uid(), ready.map(function (a) { return a.id; }));
+  }
+
+  /* ---------- Вложения ---------- */
+  var MAX_FILES = 5;
+
+  function renderPending() {
+    var row = $('attach-row'); if (!row) return;
+    row.textContent = '';
+    row.hidden = !pending.length;
+    pending.forEach(function (a) {
+      var chip = el('div', 'att' + (a.state === 'error' ? ' is-error' : ''));
+      if (a.kind === 'image' && a.localUrl) { var img = el('img'); img.src = a.localUrl; img.alt = ''; chip.appendChild(img); }
+      else chip.appendChild(el('span', 'att-icon', extOf(a.name)));
+      var meta = el('span', 'att-meta'); meta.appendChild(el('b', null, a.name));
+      var st = el('span');
+      if (a.state === 'uploading') { st.appendChild(el('i', 'spinner-sm')); st.appendChild(document.createTextNode(' загрузка…')); }
+      else st.textContent = a.state === 'error' ? (a.error || 'ошибка') : (a.warning || fileSize(a.size));
+      meta.appendChild(st); chip.appendChild(meta);
+      var x = iconBtn('Убрать ' + a.name, 'M6 6l12 12M18 6L6 18'); x.classList.add('att-x');
+      x.addEventListener('click', function () {
+        pending = pending.filter(function (p) { return p !== a; });
+        if (a.id && a.state === 'ready') Viggo.del('/api/attachments/' + a.id + '/');
+        renderPending(); updateSend();
+      });
+      chip.appendChild(x);
+      row.appendChild(chip);
+    });
+    updateSend();
+  }
+
+  // Фото уменьшаем на телефоне: до 1600 px и JPEG — быстрее отправка и меньше трафика
+  function shrinkImage(file) {
+    return new Promise(function (resolve) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) { resolve(file); return; }
+      createImageBitmap(file).then(function (bmp) {
+        var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        var c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { resolve(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.85);
+      }, function () { resolve(file); });
+    });
+  }
+
+  function addFiles(list) {
+    Array.prototype.slice.call(list).forEach(function (file) {
+      if (pending.length >= MAX_FILES) { toast('Можно прикрепить до ' + MAX_FILES + ' файлов', 'info'); return; }
+      var isImg = /^image\//.test(file.type);
+      var a = { kind: isImg ? 'image' : 'file', name: file.name || (isImg ? 'photo.jpg' : 'file'), size: file.size, state: 'uploading' };
+      if (isImg) a.localUrl = URL.createObjectURL(file);
+      pending.push(a); renderPending();
+      (isImg ? shrinkImage(file) : Promise.resolve(file)).then(function (blob) {
+        var name = isImg && blob !== file ? a.name.replace(/\.[^.]+$/, '') + '.jpg' : a.name;
+        if (blob.size > 4 * 1024 * 1024) return { ok: false, data: { error: 'больше 4 МБ' } };
+        return Viggo.upload(blob, name);
+      }).then(function (r) {
+        if (pending.indexOf(a) === -1) return;  // убрали, пока грузилось
+        if (r.ok && r.data.attachment) {
+          a.id = r.data.attachment.id; a.state = 'ready'; a.size = r.data.attachment.size; a.warning = r.data.attachment.warning;
+          if (a.warning) toast(a.warning, 'info');
+        } else { a.state = 'error'; a.error = r.data.error || 'не загрузилось'; toast(a.error, 'error'); }
+        renderPending();
+      });
+    });
+  }
+
+  if ($('attach') && Viggo.upload) {
+    $('attach').addEventListener('click', function () { $('file-input').click(); });
+    $('file-input').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+    // Вставка картинки из буфера (Windows)
+    input.addEventListener('paste', function (e) {
+      var files = e.clipboardData && e.clipboardData.files;
+      if (files && files.length) { e.preventDefault(); addFiles(files); }
+    });
+  } else if ($('attach')) { $('attach').hidden = true; if ($('mic')) $('mic').hidden = true; }
+
+  /* ---------- Голосовые: запись → текст в поле ввода ---------- */
+  var rec = null, recChunks = [], recTimer = null, recStart = 0, recStream = null, recCancelled = false;
+  var MAX_REC = 120;
+  function recUI(on) {
+    $('composer-row').hidden = on; $('rec-bar').hidden = !on;
+    if (!on) { clearInterval(recTimer); recTimer = null; }
+  }
+  function stopTracks() { if (recStream) recStream.getTracks().forEach(function (t) { t.stop(); }); recStream = null; }
+  function startRec() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast('Запись голоса на этом устройстве недоступна', 'error'); return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recStream = stream; recChunks = []; recCancelled = false;
+      var type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+      rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      rec.onstop = function () { stopTracks(); recUI(false); if (!recCancelled) finishRec(); };
+      rec.start(1000);
+      recStart = Date.now(); $('rec-time').textContent = '0:00'; $('rec-label').textContent = 'Говори — Viggo превратит запись в текст';
+      recUI(true);
+      recTimer = setInterval(function () {
+        var sec = Math.floor((Date.now() - recStart) / 1000);
+        $('rec-time').textContent = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2);
+        if (sec >= MAX_REC) rec.stop();
+      }, 250);
+    }, function () {
+      toast('Нет доступа к микрофону. Разреши его в настройках телефона для Viggo.', 'error');
+    });
+  }
+  function finishRec() {
+    var type = (rec && rec.mimeType) || 'audio/webm';
+    var blob = new Blob(recChunks, { type: type });
+    if (Date.now() - recStart < 700 || blob.size < 1500) { toast('Слишком короткая запись', 'info'); return; }
+    var ext = /mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm';
+    var mic = $('mic'); UI.busy(mic, true); input.placeholder = 'Распознаю голосовое…'; input.disabled = true;
+    Viggo.upload(blob, 'voice.' + ext).then(function (r) {
+      UI.busy(mic, false); input.disabled = false; input.placeholder = 'Спроси о любой теме…';
+      if (r.ok && r.data.transcript) {
+        input.value = (input.value.trim() ? input.value.trim() + ' ' : '') + r.data.transcript;
+        autosize(); input.focus();
+        toast('Проверь текст и отправь', 'info');
+      } else toast(r.data.error || 'Не получилось распознать голосовое', 'error');
+    });
+  }
+  if ($('mic') && Viggo.upload) {
+    $('mic').addEventListener('click', startRec);
+    $('rec-stop').addEventListener('click', function () { if (rec && rec.state !== 'inactive') rec.stop(); });
+    $('rec-cancel').addEventListener('click', function () { recCancelled = true; if (rec && rec.state !== 'inactive') rec.stop(); else { stopTracks(); recUI(false); } });
   }
 
   // Ответ, который печатается по мере генерации. Перерисовываем не чаще ~10 раз в секунду.
@@ -306,13 +464,15 @@
     });
   }
 
-  function deliver(text, clientId) {
+  function deliver(text, clientId, attIds) {
     setSending(true);
     ensureConv().then(function (id) {
-      return ask('/api/conversations/' + id + '/messages/', { content: text, client_id: clientId });
+      var body = { content: text, client_id: clientId };
+      if (attIds && attIds.length) body.attachments = attIds;
+      return ask('/api/conversations/' + id + '/messages/', body);
     }).catch(function (e) {
       // Повтор с тем же client_id: сервер не создаст второе сообщение
-      thread.appendChild(errorNode(e.message, function () { deliver(text, clientId); }));
+      thread.appendChild(errorNode(e.message, function () { deliver(text, clientId, attIds); }));
       toBottom(true);
     }).then(function () { setSending(false); });
   }

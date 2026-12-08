@@ -1,5 +1,6 @@
 """Выдача JWT и работа с cookie, в которых они живут."""
 from django.conf import settings
+from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import OutstandingToken, RefreshToken
@@ -30,9 +31,15 @@ def blacklist(refresh_raw):
 
 
 def blacklist_all(user):
-    """Выход со всех устройств: например, после смены пароля."""
+    """Выход со всех устройств: например, после смены пароля.
+
+    Refresh-токены попадают в чёрный список, а уже выданные access-токены (живут 15 минут)
+    перестают приниматься сразу — по отметке tokens_valid_after.
+    """
     for t in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=t)
+    user.tokens_valid_after = timezone.now().replace(microsecond=0)
+    user.save(update_fields=["tokens_valid_after"])
 
 
 def _cookie_kwargs(max_age):
