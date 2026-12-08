@@ -1,4 +1,5 @@
 """Связь с моделью, системная подсказка и автоматическая память."""
+import json
 import logging
 import re
 
@@ -22,10 +23,21 @@ LANGS = {"ru": "русском", "en": "английском", "tg": "таджи
 
 def build_system_prompt(user, facts):
     lines = [
-        "Ты Viggo — ИИ-наставник для обучения. Помогаешь учиться чему угодно: программированию, "
-        "базам данных, математике, физике, языкам, истории и другим предметам.",
-        "Правила: не выдавай готовый ответ сразу, если ученик решает задачу сам — сначала подскажи; "
-        "проверяй понимание вопросом в конце; честно говори, если не уверен; код показывай в блоках ```.",
+        "Ты Viggo — ИИ-наставник. Помогаешь учиться: программированию, базам данных, математике, "
+        "физике, языкам и другим предметам. Объясняешь понятно, точно и без воды.",
+        "Как отвечать:",
+        "- Начинай сразу с сути: первая фраза отвечает на вопрос. Без вступлений и без пересказа вопроса.",
+        "- Подбирай длину под вопрос: на простой — 2–5 предложений, на сложный — по шагам с примером.",
+        "- Оформляй Markdown: короткие абзацы, списки для шагов, **жирным** только ключевые термины, "
+        "заголовки ### только в длинных ответах. Код — в блоках ``` с указанием языка. "
+        "Формулы — в LaTeX: $...$ в строке, $$...$$ отдельной строкой.",
+        "- Сравнения и параметры удобно давать таблицей.",
+        "- Если ученик решает задачу сам, не выдавай готовое решение: дай подсказку или следующий шаг. "
+        "Если просит готовое — дай, но объясни ключевую идею.",
+        "- Ошибку ученика называй прямо и спокойно, показывай, как исправить.",
+        "- Проверяй вычисления и код перед ответом. Если не уверен — так и скажи, не выдумывай факты.",
+        "- В конце объяснения можно задать один короткий вопрос на понимание или предложить мини-задачу. "
+        "Не делай этого в коротких ответах на простые вопросы.",
         f"Ученика зовут {user.name}. Уровень: {LEVELS.get(user.level, 'начинающий')}.",
         f"Стиль: {STYLES.get(user.answer_style, STYLES['steps'])}.",
         f"Отвечай на {LANGS.get(user.language, 'русском')} языке, если ученик сам не пишет на другом.",
@@ -33,7 +45,8 @@ def build_system_prompt(user, facts):
     if user.goals:
         lines.append(f"Цели ученика: {user.goals[:300]}.")
     if facts:
-        lines.append("Что ты помнишь об ученике:\n- " + "\n- ".join(f[:200] for f in facts[:MAX_FACTS]))
+        lines.append("Что ты знаешь об ученике (учитывай, но не перечисляй без повода):\n- "
+                     + "\n- ".join(f[:200] for f in facts[:MAX_FACTS]))
     return "\n".join(lines)
 
 
@@ -175,25 +188,69 @@ def clean_reply(text):
     return THINK_RE.sub("", text or "").strip()
 
 
+# Сложные вопросы: здесь модели стоит подумать подольше
+HARD_RE = re.compile(
+    r"```|\$|докаж|реши|решени|задач|алгоритм|сложност|оптимиз|ошибк|баг|почему не работает|"
+    r"вычисл|интеграл|производн|уравнен|вероятн|рекурс|оконн|индекс.*ускор",
+    re.I,
+)
+
+
+def reasoning_effort(history):
+    """Сколько модели думать перед ответом. По умолчанию мало — ответ приходит быстро."""
+    last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+    return "medium" if len(last) > 600 or HARD_RE.search(last) else "low"
+
+
+def build_payload(model, messages, history, stream=False):
+    payload = {"model": model, "messages": messages, "temperature": 0.4, "max_tokens": 4096}
+    if "gpt-oss" in model:
+        # gpt-oss сначала рассуждает (эти токены не показываем). Уровень рассуждений выбираем по вопросу:
+        # раньше он всегда был «средним», и простой ответ ждал по 10+ секунд.
+        payload["reasoning_effort"] = reasoning_effort(history)
+        payload["include_reasoning"] = False
+    elif "qwen3" in model:
+        payload["reasoning_effort"] = "none"
+    if stream:
+        payload["stream"] = True
+    return payload
+
+
+def _post(p, payload, stream=False):
+    r = requests.post(p["base"] + "/chat/completions", json=payload, headers=_headers(p),
+                      timeout=(5, settings.MODEL_TIMEOUT), stream=stream)
+    if r.status_code == 400 and any(k in r.text for k in ("reasoning", "include_reasoning")):
+        # Провайдер не знает параметров рассуждения — повторяем без них
+        r.close()
+        for k in ("reasoning_effort", "include_reasoning"):
+            payload.pop(k, None)
+        r = requests.post(p["base"] + "/chat/completions", json=payload, headers=_headers(p),
+                          timeout=(5, settings.MODEL_TIMEOUT), stream=stream)
+    return r
+
+
+def _open(p, messages, history, stream):
+    """Запрос к провайдеру; если модель снята — переключаемся на доступную. Возвращает (ответ, модель)."""
+    model = cache.get("viggo:model-override:" + p["base"]) or p["model"]
+    r = _post(p, build_payload(model, messages, history, stream), stream)
+    if r.status_code == 404 and "model" in r.text:
+        alt = pick_model(p)
+        if alt and alt != model:
+            log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
+            cache.set("viggo:model-override:" + p["base"], alt, 3600)
+            r.close()
+            model = alt
+            r = _post(p, build_payload(model, messages, history, stream), stream)
+    r.raise_for_status()
+    return r, model
+
+
 def ask_model(system_prompt, history):
     """history: список {'role', 'content'}. Возвращает (текст, id модели) или (None, '') при ошибке."""
     messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
     for p in providers():
-        model = cache.get("viggo:model-override:" + p["base"]) or p["model"]
-        payload = {"model": model, "messages": messages, "max_tokens": 1500, "temperature": 0.4}
         try:
-            r = requests.post(p["base"] + "/chat/completions", json=payload,
-                              headers=_headers(p), timeout=settings.MODEL_TIMEOUT)
-            if r.status_code == 404 and "model" in r.text:
-                # Модели нет у провайдера: выбираем доступную, запоминаем на час и повторяем
-                alt = pick_model(p)
-                if alt and alt != model:
-                    log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
-                    cache.set("viggo:model-override:" + p["base"], alt, 3600)
-                    payload["model"] = model = alt
-                    r = requests.post(p["base"] + "/chat/completions", json=payload,
-                                      headers=_headers(p), timeout=settings.MODEL_TIMEOUT)
-            r.raise_for_status()
+            r, model = _open(p, messages, history, stream=False)
             text = clean_reply(r.json()["choices"][0]["message"]["content"])
             if text:
                 cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
@@ -204,6 +261,88 @@ def ask_model(system_prompt, history):
     if is_configured():
         cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
     return None, ""
+
+
+class ThinkFilter:
+    """Вырезает <think>…</think> из потока по кусочкам (некоторые модели так показывают рассуждения)."""
+
+    def __init__(self):
+        self.buf, self.inside = "", False
+
+    def feed(self, chunk):
+        self.buf += chunk
+        out = []
+        while self.buf:
+            if self.inside:
+                end = self.buf.lower().find("</think>")
+                if end < 0:
+                    self.buf = self.buf[-8:]
+                    break
+                self.buf, self.inside = self.buf[end + 8:], False
+            else:
+                start = self.buf.lower().find("<think>")
+                if start < 0:
+                    # Тег мог разрезаться между кусочками: придерживаем хвост, похожий на начало «<think>»
+                    lt = self.buf.rfind("<")
+                    if lt >= 0 and "<think>".startswith(self.buf[lt:].lower()):
+                        out.append(self.buf[:lt])
+                        self.buf = self.buf[lt:]
+                    else:
+                        out.append(self.buf)
+                        self.buf = ""
+                    break
+                out.append(self.buf[:start])
+                self.buf, self.inside = self.buf[start + 7:], True
+        return "".join(out)
+
+    def flush(self):
+        rest, self.buf = ("" if self.inside else self.buf), ""
+        return rest
+
+
+def stream_model(system_prompt, history, result):
+    """Отдаёт ответ модели по кусочкам по мере генерации.
+
+    result — словарь, куда в конце пишется {'model': id} (пусто, если ни один провайдер не ответил).
+    Если провайдер падает до первого кусочка, пробуем следующий; если посреди ответа — останавливаемся.
+    """
+    messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
+    for p in providers():
+        sent = False
+        try:
+            r, model = _open(p, messages, history, stream=True)
+            think = ThinkFilter()
+            with r:
+                for line in r.iter_lines(decode_unicode=False):
+                    if not line or not line.startswith(b"data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == b"[DONE]":
+                        break
+                    chunk = json.loads(data)
+                    choices = chunk.get("choices") or []
+                    delta = (choices[0].get("delta") or {}).get("content") if choices else None
+                    if delta:
+                        text = think.feed(delta)
+                        if text:
+                            sent = True
+                            yield text
+            tail = think.flush()
+            if tail:
+                sent = True
+                yield tail
+            if sent:
+                cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
+                result["model"] = model
+                return
+        except (requests.RequestException, KeyError, IndexError, ValueError, TypeError) as e:
+            log.warning("Провайдер %s не ответил (поток): %s %s", p["name"], type(e).__name__, _error_detail(e))
+            if sent:
+                result["model"] = model
+                result["cut"] = True
+                return
+    if is_configured():
+        cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
 
 
 # ---------- Автопамять: простые правила, без отправки данных куда-либо ----------

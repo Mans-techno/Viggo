@@ -1,5 +1,9 @@
+import json
+import logging
+
 from django.conf import settings
 from django.db import transaction
+from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -11,6 +15,7 @@ from . import ai
 from .models import Conversation, MemoryFact, Message
 
 MAX_MESSAGE = 4000
+log = logging.getLogger("viggo.chat")
 
 
 class ConversationSerializer(serializers.ModelSerializer):
@@ -102,16 +107,61 @@ class MessagesView(SecureAPIView):
             if not conv.title:
                 conv.title = text[:60]
             learned = remember(user, text) if user.auto_memory else []
+        if request.query_params.get("stream") == "1":
+            return stream_answer(conv, user, user_msg, learned)
         bot_msg = answer_for(conv, user)
         return Response(reply_payload(conv, user_msg, bot_msg, learned), status=status.HTTP_201_CREATED)
 
 
-def answer_for(conv, user):
-    """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
+def context_for(conv, user):
     facts = list(user.memory.values_list("text", flat=True))
     # Демо-ответы в контекст модели не попадают
     history = [{"role": m.role, "content": m.content}
                for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
+    return facts, history
+
+
+def stream_answer(conv, user, user_msg, learned):
+    """Ответ модели по кусочкам: строки JSON (NDJSON), чтобы текст появлялся сразу, а не через 10 секунд.
+
+    start → delta… → done (с сохранённым сообщением). Если поток где-то буферизуется,
+    клиент всё равно получит те же строки разом в конце.
+    """
+    facts, history = context_for(conv, user)
+    system = ai.build_system_prompt(user, facts)
+
+    def line(obj):
+        return (json.dumps(obj, ensure_ascii=False) + "\n").encode()
+
+    def events():
+        yield line({"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned})
+        parts, result = [], {}
+        try:
+            for piece in ai.stream_model(system, history, result):
+                parts.append(piece)
+                yield line({"type": "delta", "text": piece})
+        except Exception:  # клиент оборвал соединение или неожиданная ошибка — сохраняем то, что есть
+            log.exception("Поток ответа прервался")
+        reply = ai.clean_reply("".join(parts))
+        demo = not reply
+        if demo:
+            reply = ai.demo_reply(user, facts)
+        elif result.get("cut"):
+            reply += "\n\n_Ответ оборвался. Нажми «Ответить заново»._"
+        msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
+                                     is_demo=demo, model=result.get("model", ""))
+        conv.save(update_fields=["title", "updated_at"])
+        yield line({"type": "done", **reply_payload(conv, user_msg, msg, learned)})
+
+    resp = StreamingHttpResponse(events(), content_type="application/x-ndjson; charset=utf-8", status=201)
+    resp["Cache-Control"] = "no-cache, no-transform"
+    resp["X-Accel-Buffering"] = "no"
+    return resp
+
+
+def answer_for(conv, user):
+    """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
+    facts, history = context_for(conv, user)
     reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts), history)
     demo = reply is None
     if demo:
@@ -148,6 +198,8 @@ class RegenerateView(SecureAPIView):
         user_msg = conv.messages.filter(role="user").order_by("-created_at", "-id").first()
         if user_msg is None:
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
+        if request.query_params.get("stream") == "1":
+            return stream_answer(conv, request.user, user_msg, [])
         bot_msg = answer_for(conv, request.user)
         return Response(reply_payload(conv, user_msg, bot_msg, []), status=status.HTTP_201_CREATED)
 

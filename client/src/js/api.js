@@ -57,6 +57,52 @@
     });
   }
 
+  /* Потоковый ответ модели: сервер шлёт строки JSON (start, delta…, done) по мере генерации.
+     onEvent вызывается на каждую строку. Если сервер ответил обычным JSON (повтор, ошибка) —
+     возвращаем его как обычный ответ. */
+  function streamOnce(url, body, onEvent) {
+    var headers = { 'Accept': 'application/x-ndjson, application/json', 'X-Viggo-Client': 'app', 'Content-Type': 'application/json' };
+    if (tokens) headers['Authorization'] = 'Bearer ' + tokens.access;
+    return fetch(BASE + url, { method: 'POST', headers: headers, body: JSON.stringify(body || {}), credentials: 'omit', cache: 'no-store' })
+      .then(function (r) {
+        var type = r.headers.get('Content-Type') || '';
+        if (type.indexOf('ndjson') === -1 || !r.body) {
+          return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, status: r.status, data: data || {} }; });
+        }
+        var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', last = null;
+        function handle(lineText) {
+          if (!lineText.trim()) return;
+          var ev; try { ev = JSON.parse(lineText); } catch (e) { return; }
+          if (ev.type === 'done') last = ev;
+          onEvent(ev);
+        }
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) {
+              handle(buf);
+              return last ? { ok: true, status: r.status, data: last } : { ok: false, status: 0, data: { error: 'Связь оборвалась. Нажми «Повторить».' } };
+            }
+            buf += dec.decode(res.value, { stream: true });
+            var lines = buf.split('\n'); buf = lines.pop();
+            lines.forEach(handle);
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function () {
+        return { ok: false, status: 0, data: { error: navigator.onLine ? 'Сервер Viggo не отвечает. Попробуй чуть позже.' : 'Нет интернета. Проверь подключение.' } };
+      });
+  }
+  function stream(url, body, onEvent) {
+    return streamOnce(url, body, onEvent).then(function (r) {
+      if (r.status === 401 && tokens) {
+        return refresh().then(function (ok) { return ok ? streamOnce(url, body, onEvent) : r; });
+      }
+      return r;
+    });
+  }
+
   function toast(text, kind) { if (window.ViggoUI) window.ViggoUI.toast(text, kind === 'error' ? 'error' : (kind || 'info')); }
 
   function showFieldErrors(form, data, map) {
@@ -77,6 +123,7 @@
     post: function (u, b) { return request('POST', u, b); },
     patch: function (u, b) { return request('PATCH', u, b); },
     del: function (u) { return request('DELETE', u); },
+    stream: stream,
     // Вход и регистрация: токены приходят в теле ответа
     signIn: function (mode, data) {
       return raw('POST', '/api/auth/' + mode + '/', data).then(function (r) {

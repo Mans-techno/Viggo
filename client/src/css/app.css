@@ -70,3 +70,7 @@ body { -webkit-tap-highlight-color: transparent; }
   .segmented button, .tabs-row button { font-size: var(--text-xs); padding: 0 6px; }
   .tabs-row button { flex: 1 1 0; min-width: 0; }
 }
+
+/* Быстрее на слабых телефонах: без дорогого сглаживания текста и размытия под окнами */
+body { text-rendering: auto; }
+.modal::backdrop { backdrop-filter: none; }

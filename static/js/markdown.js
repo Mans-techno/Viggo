@@ -15,9 +15,10 @@
   // ---------- Строчные элементы ----------
   var INLINE = /(`[^`\n]+`)|(\$[^$\n]+?\$)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))/g;
   function inline(parent, text) {
-    var last = 0, m;
-    INLINE.lastIndex = 0;
-    while ((m = INLINE.exec(text))) {
+    // Своё выражение на каждый вызов: inline() вызывает себя для **жирного** и *курсива*,
+    // а общий /g-regex сбрасывал позицию внешнего цикла — страница зависала навсегда.
+    var re = new RegExp(INLINE.source, 'g'), last = 0, m;
+    while ((m = re.exec(text))) {
       if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
       var t = m[0], node;
       if (m[1]) node = el('code', 'md-code', t.slice(1, -1));
@@ -63,6 +64,7 @@
   }
 
   function render(target, text) {
+    target.textContent = '';  // повторный вызов (печать по мере ответа) перерисовывает, а не дописывает
     var src = String(text || '').replace(/\r\n?/g, '\n').split('\n');
     var i = 0, para = [];
     function flush() { if (para.length) { var p = el('p'); lines(p, para); target.appendChild(p); para = []; } }

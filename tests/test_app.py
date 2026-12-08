@@ -216,9 +216,14 @@ def test_settings_update_and_delete_account():
 
 # ---------- Модель: провайдеры, демо, статус ----------
 class FakeResp:
+    text = ""
+
     def __init__(self, status=200, data=None):
         self.status_code, self._data = status, data or {}
         self.ok = status < 400
+
+    def close(self):
+        pass
 
     def json(self):
         return self._data
@@ -240,7 +245,7 @@ def test_demo_replies_are_not_sent_to_model(settings, monkeypatch):
     settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "test-model"
     sent = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kw):
         sent["url"], sent["messages"] = url, json["messages"]
         return FakeResp(200, {"choices": [{"message": {"content": "<think>скрыто</think>Ответ модели"}}]})
 
@@ -258,7 +263,7 @@ def test_fallback_provider_used_when_primary_fails(settings, monkeypatch):
     settings.FALLBACK_API_URL, settings.FALLBACK_MODEL_ID = "https://fallback.example.com/v1", "open-model"
     calls = []
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kw):
         calls.append(url)
         if "primary" in url:
             return FakeResp(503)
@@ -425,7 +430,7 @@ def test_missing_model_switches_to_available(settings, monkeypatch):
     class R(FakeResp):
         text = ""
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kw):
         used.append(json["model"])
         if json["model"] == "old-model":
             r = R(404, {"error": {"code": "model_not_found"}}); r.text = "model_not_found"; return r
@@ -464,3 +469,62 @@ def test_regenerate_replaces_last_answer():
     assert [m["role"] for m in msgs] == ["user", "assistant"]
     other = client(); register(other, "o@example.com")
     assert post(other, f"/api/conversations/{conv['id']}/regenerate/").status_code == 404
+
+
+# ---------- Потоковые ответы и скорость модели ----------
+class FakeStream(FakeResp):
+    def __init__(self, pieces):
+        super().__init__(200)
+        self.lines = [b"data: " + __import__("json").dumps({"choices": [{"delta": {"content": p}}]}).encode() for p in pieces]
+        self.lines.append(b"data: [DONE]")
+
+    def iter_lines(self, **kw):
+        return iter(self.lines)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_streamed_answer_arrives_in_pieces_and_is_saved(settings, monkeypatch):
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-120b"
+    sent = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None, stream=False, **kw):
+        sent.update(json)
+        return FakeStream(["<thi", "nk>скрыто</think>При", "вет, ", "**Амин**!"])
+
+    monkeypatch.setattr(ai.requests, "post", fake_post)
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    r = post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет", "client_id": "stream-1234"})
+    assert r.status_code == 201 and "ndjson" in r["Content-Type"]
+    events = [json.loads(line) for line in b"".join(r.streaming_content).decode().splitlines()]
+    assert events[0]["type"] == "start" and events[-1]["type"] == "done"
+    text = "".join(e["text"] for e in events if e["type"] == "delta")
+    assert text == "Привет, **Амин**!"  # рассуждения <think> вырезаны даже разрезанные по кусочкам
+    done = events[-1]
+    assert done["assistant_message"]["content"] == "Привет, **Амин**!" and done["demo"] is False
+    assert sent["stream"] is True and sent["reasoning_effort"] == "low" and sent["include_reasoning"] is False
+    msgs = c.get(f"/api/conversations/{conv['id']}/messages/").json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+
+
+def test_stream_without_model_gives_demo():
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    r = post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"})
+    events = [json.loads(line) for line in b"".join(r.streaming_content).decode().splitlines()]
+    assert events[-1]["type"] == "done" and events[-1]["demo"] is True
+
+
+def test_reasoning_effort_depends_on_question():
+    from learning import ai
+    assert ai.reasoning_effort([{"role": "user", "content": "Что такое SQL?"}]) == "low"
+    assert ai.reasoning_effort([{"role": "user", "content": "Реши уравнение x^2-5x+6=0"}]) == "medium"
+    assert ai.reasoning_effort([{"role": "user", "content": "Почему не работает мой код?\n```py\nx=1\n```"}]) == "medium"
+    p = ai.build_payload("llama-3.3-70b-versatile", [], [{"role": "user", "content": "hi"}])
+    assert "reasoning_effort" not in p  # обычным моделям лишние параметры не шлём

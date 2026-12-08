@@ -266,21 +266,51 @@
     deliver(text, uid());
   }
 
-  function deliver(text, clientId) {
-    setSending(true);
-    var typing = typingNode(); thread.appendChild(typing); toBottom(true);
-    ensureConv().then(function (id) {
-      return Viggo.post('/api/conversations/' + id + '/messages/', { content: text, client_id: clientId });
-    }).then(function (r) {
-      typing.remove();
-      if (!r.ok) throw new Error(r.data.error || 'Не удалось получить ответ');
-      thread.appendChild(aiNode(r.data.assistant_message, true));
+  // Ответ, который печатается по мере генерации. Перерисовываем не чаще ~10 раз в секунду.
+  function liveNode() {
+    var m = el('div', 'msg ai is-new');
+    var ava = el('img', 'ava'); ava.src = LOGO; ava.alt = ''; m.appendChild(ava);
+    var body = el('div', 'ai-body'); var md = el('div', 'md'); body.appendChild(md); m.appendChild(body);
+    var text = '', timer = null;
+    function paint() { timer = null; var stick = nearBottom(); window.ViggoMarkdown.render(md, text); if (stick) toBottom(true); }
+    return {
+      node: m,
+      add: function (piece) { text += piece; if (!timer) timer = setTimeout(paint, 90); },
+      stop: function () { if (timer) clearTimeout(timer); timer = null; }
+    };
+  }
+
+  // Общий путь для отправки и «Ответить заново»: поток, если он есть, иначе обычный запрос
+  function ask(url, body, before) {
+    var typing = typingNode();
+    if (before) before.replaceWith(typing); else thread.appendChild(typing);
+    toBottom(true);
+    var live = null;
+    var call = Viggo.stream
+      ? Viggo.stream(url + '?stream=1', body, function (ev) {
+          if (ev.type !== 'delta') return;
+          if (!live) { live = liveNode(); typing.replaceWith(live.node); }
+          live.add(ev.text);
+        })
+      : Viggo.post(url, body);
+    return call.then(function (r) {
+      if (live) live.stop();
+      var spot = live ? live.node : typing;
+      if (!r.ok) { spot.remove(); throw new Error(r.data.error || 'Не удалось получить ответ'); }
+      spot.replaceWith(aiNode(r.data.assistant_message, !live));
       learnedNote(r.data.learned);
       if (r.data.conversation) { upsertConv(r.data.conversation); setTitle(r.data.conversation.title); setUrl(activeId); }
       markLast();
       toBottom(true);
+      return r;
+    });
+  }
+
+  function deliver(text, clientId) {
+    setSending(true);
+    ensureConv().then(function (id) {
+      return ask('/api/conversations/' + id + '/messages/', { content: text, client_id: clientId });
     }).catch(function (e) {
-      typing.remove();
       // Повтор с тем же client_id: сервер не создаст второе сообщение
       thread.appendChild(errorNode(e.message, function () { deliver(text, clientId); }));
       toBottom(true);
@@ -290,13 +320,10 @@
   function regenerate(node) {
     if (sending || !activeId) return;
     setSending(true);
-    var typing = typingNode();
-    node.replaceWith(typing);
-    Viggo.post('/api/conversations/' + activeId + '/regenerate/', {}).then(function (r) {
-      if (!r.ok) { typing.replaceWith(node); toast(r.data.error || 'Не получилось ответить заново', 'error'); return; }
-      typing.replaceWith(aiNode(r.data.assistant_message, true));
-      markLast();
-      toBottom();
+    var placeholder = el('div'); node.replaceWith(placeholder);
+    ask('/api/conversations/' + activeId + '/regenerate/', {}, placeholder).catch(function (e) {
+      thread.appendChild(node); markLast();
+      toast(e.message || 'Не получилось ответить заново', 'error');
     }).then(function () { setSending(false); });
   }
 
@@ -390,7 +417,7 @@
   fillPanel(me);
   // Приложение сообщает об изменённом профиле (после сохранения настроек)
   addEventListener('viggo:user', function (e) { fillPanel(e.detail); });
-  Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) fillPanel(r.data.user); });
+  if (!APP) Viggo.get('/api/auth/me/').then(function (r) { if (r.ok) fillPanel(r.data.user); });
 
   // Правая панель: состояние запоминается в браузере
   var panel = $('panel'), pt = $('panel-toggle');

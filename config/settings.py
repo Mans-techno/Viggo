@@ -98,7 +98,7 @@ TEMP_DATABASE = ON_VERCEL and not (os.environ.get("DATABASE_URL") or os.environ.
 DATABASES = {
     "default": dj_database_url.parse(
         os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or _default_db,
-        conn_max_age=0 if ON_VERCEL else 60, conn_health_checks=True,
+        conn_max_age=60, conn_health_checks=True,  # соединение с базой живёт между запросами: −100 мс на каждый
     )
 }
 
