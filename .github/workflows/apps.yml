@@ -21,6 +21,7 @@ permissions:
 env:
   # Сервер API. Интерфейс приложений зашит в сборку и ходит только сюда.
   VIGGO_API: https://viggo-blue.vercel.app
+  PYTHONIOENCODING: utf-8
 
 jobs:
   android:
