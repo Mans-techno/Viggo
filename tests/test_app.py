@@ -530,7 +530,8 @@ def test_stream_retries_without_reasoning_params(settings, monkeypatch):
     c = client(); register(c)
     conv = post(c, "/api/conversations/").json()["conversation"]
     events = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Привет"}))
-    assert events[-1]["assistant_message"]["content"] == "Ок" and len(calls) == 2
+    done = next(e for e in events if e["type"] == "done")
+    assert done["assistant_message"]["content"] == "Ок" and len([b for b in calls if b.get("stream")]) == 2
 
 
 def test_stream_falls_back_to_second_provider(settings, monkeypatch):
@@ -593,3 +594,78 @@ def test_subject_detection():
     assert detect("Как работает цикл for в Python") == "python"
     assert detect("Present Perfect или Past Simple?") == "english"
     assert detect("Привет!") == "other"
+
+
+# ---------- Память ученика о темах ----------
+def test_topic_is_recorded_after_streamed_answer(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    analyses = iter([
+        {"topic": "LEFT JOIN", "subject": "sql", "signal": "mistake", "mistake": "путает LEFT и INNER JOIN"},
+        {"topic": "left join", "subject": "sql", "signal": "mistake", "mistake": "забывает про NULL справа"},
+        {"topic": "LEFT JOIN", "subject": "sql", "signal": "understood", "mistake": ""},
+    ])
+    seen_prompts = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        if body.get("stream"):
+            seen_prompts.append(body["messages"][0]["content"])
+            return httpx.Response(200, content=sse(["Ответ"]))
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(next(analyses), ensure_ascii=False)}}]})
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    url = f"/api/conversations/{conv['id']}/messages/?stream=1"
+
+    ev = read_events(post(c, url, {"content": "SELECT * FROM a INNER JOIN b — это же LEFT JOIN?"}))
+    assert ev[-1]["type"] == "topic" and ev[-1]["topic"]["name"] == "LEFT JOIN" and ev[-1]["topic"]["status"] == "weak"
+    read_events(post(c, url, {"content": "Ещё вопрос про LEFT JOIN"}))
+    topics = c.get("/api/topics/").json()["topics"]
+    assert len(topics) == 1 and topics[0]["mistakes"] == 2 and topics[0]["last_mistake"] == "забывает про NULL справа"
+    # Следующий ответ модели уже знает про ошибку ученика
+    read_events(post(c, url, {"content": "Теперь понял"}))
+    assert "LEFT JOIN — забывает про NULL справа" in seen_prompts[-1]
+
+    prog = c.get("/api/progress/").json()
+    assert prog["topics"][0]["name"] == "LEFT JOIN"
+
+    assert c.delete(f"/api/topics/{topics[0]['id']}/", HTTP_X_CSRFTOKEN=c.cookies["csrftoken"].value).status_code == 204
+    assert c.get("/api/topics/").json()["topics"] == []
+
+
+def test_topics_respect_auto_memory_and_clear(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        calls.append(bool(body.get("stream")))
+        if body.get("stream"):
+            return httpx.Response(200, content=sse(["Ответ"]))
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"topic": "Дроби", "subject": "math", "signal": "asked", "mistake": ""}'}}]})
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    csrf = {"HTTP_X_CSRFTOKEN": c.cookies["csrftoken"].value}
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Как складывать дроби?"}))
+    assert len(c.get("/api/topics/").json()["topics"]) == 1
+    # «Очистить память» забывает и темы
+    assert c.delete("/api/memory/", **csrf).status_code == 204
+    assert c.get("/api/topics/").json()["topics"] == []
+    # Запоминание выключено — тему не разбираем вовсе
+    c.patch("/api/auth/me/", data=json.dumps({"auto_memory": False}), content_type="application/json", **csrf)
+    calls.clear()
+    read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "А вычитать?"}))
+    assert calls == [True] and c.get("/api/topics/").json()["topics"] == []
+
+
+def test_clean_topic_rejects_junk():
+    from learning.ai import clean_topic
+    assert clean_topic({"topic": None}) is None
+    assert clean_topic({"topic": "null"}) is None
+    t = clean_topic({"topic": "  «Циклы for»  ", "subject": "hack", "signal": "weird", "mistake": "x"})
+    assert t == {"topic": "Циклы for", "subject": "other", "signal": "asked", "mistake": ""}

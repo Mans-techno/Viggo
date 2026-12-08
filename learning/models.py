@@ -38,3 +38,38 @@ class MemoryFact(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class TopicProgress(models.Model):
+    """Учебная тема в памяти ученика: что он спрашивал, что понял и где ошибается.
+
+    Заполняется автоматически после ответов в чате (если включено «Запоминать факты из чата»).
+    """
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="topics")
+    key = models.CharField(max_length=80)  # название в нижнем регистре — чтобы не плодить дубли
+    name = models.CharField(max_length=80)
+    subject = models.CharField(max_length=20, default="other")
+    asked = models.PositiveIntegerField(default=0)
+    understood = models.PositiveIntegerField(default=0)
+    mistakes = models.PositiveIntegerField(default=0)
+    last_mistake = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "key"], name="unique_topic_per_user")]
+
+    @property
+    def status(self):
+        """weak — ошибки повторяются; strong — понимает; learning — пока просто изучает."""
+        if self.mistakes >= 2 and self.mistakes > self.understood:
+            return "weak"
+        if self.understood >= 1 and self.understood > self.mistakes:
+            return "strong"
+        if self.mistakes >= 1 and self.understood == 0:
+            return "weak"
+        return "learning"
+
+    def __str__(self):
+        return f"{self.name} ({self.status})"

@@ -70,25 +70,34 @@
           return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, status: r.status, data: data || {} }; });
         }
         var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', last = null;
-        function handle(lineText) {
-          if (!lineText.trim()) return;
-          var ev; try { ev = JSON.parse(lineText); } catch (e) { return; }
-          if (ev.type === 'done') last = ev;
-          onEvent(ev);
-        }
-        function pump() {
-          return reader.read().then(function (res) {
-            if (res.done) {
-              handle(buf);
-              return last ? { ok: true, status: r.status, data: last } : { ok: false, status: 0, data: { error: 'Связь оборвалась. Нажми «Повторить».' } };
-            }
-            buf += dec.decode(res.value, { stream: true });
-            var lines = buf.split('\n'); buf = lines.pop();
-            lines.forEach(handle);
-            return pump();
-          });
-        }
-        return pump();
+        // Отвечаем сразу, как пришёл «done»: после него сервер ещё может прислать служебные строки
+        // (например, отмеченную тему), их обрабатываем в фоне, не задерживая чат.
+        return new Promise(function (resolve) {
+          var settled = false;
+          function finish(v) { if (!settled) { settled = true; resolve(v); } }
+          function handle(lineText) {
+            if (!lineText.trim()) return;
+            var ev; try { ev = JSON.parse(lineText); } catch (e) { return; }
+            try { onEvent(ev); } catch (e) { /* ошибка в обработчике не рвёт поток */ }
+            if (ev.type === 'done') { last = ev; finish({ ok: true, status: r.status, data: ev }); }
+          }
+          function pump() {
+            reader.read().then(function (res) {
+              if (res.done) {
+                handle(buf);
+                finish(last ? { ok: true, status: r.status, data: last } : { ok: false, status: 0, data: { error: 'Связь оборвалась. Нажми «Повторить».' } });
+                return;
+              }
+              buf += dec.decode(res.value, { stream: true });
+              var lines = buf.split('\n'); buf = lines.pop();
+              lines.forEach(handle);
+              pump();
+            }, function () {
+              finish(last ? { ok: true, status: r.status, data: last } : { ok: false, status: 0, data: { error: 'Связь оборвалась. Нажми «Повторить».' } });
+            });
+          }
+          pump();
+        });
       })
       .catch(function () {
         return { ok: false, status: 0, data: { error: navigator.onLine ? 'Сервер Viggo не отвечает. Попробуй чуть позже.' : 'Нет интернета. Проверь подключение.' } };

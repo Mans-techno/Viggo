@@ -83,6 +83,9 @@
       sc.appendChild(list); root.appendChild(sc);
     }
 
+    // Память о темах: где ошибки повторяются, что уже получается, что изучается
+    if (d.topics && d.topics.length) root.appendChild(topicsCard(d.topics));
+
     // Продолжить, где остановился
     if (d.recent.length) {
       var rc = card('Продолжить');
@@ -96,6 +99,53 @@
       });
       rc.appendChild(rl); root.appendChild(rc);
     }
+  }
+
+  function forgetBtn(t, li) {
+    var b = el('button', 'icon-btn topic-x'); b.type = 'button';
+    b.setAttribute('aria-label', 'Забыть тему «' + t.name + '»');
+    b.textContent = '×';
+    b.addEventListener('click', function () {
+      Viggo.del('/api/topics/' + t.id + '/').then(function (r) {
+        if (r.ok) li.remove(); else Viggo.toast(r.data.error || 'Не удалось удалить', 'error');
+      });
+    });
+    return b;
+  }
+
+  function topicsCard(topics) {
+    var c = card('Темы');
+    c.appendChild(el('p', null, 'Viggo отмечает темы из твоих вопросов и учитывает их в ответах.'));
+    var weak = topics.filter(function (t) { return t.status === 'weak'; });
+    var strong = topics.filter(function (t) { return t.status === 'strong'; });
+    var learning = topics.filter(function (t) { return t.status === 'learning'; });
+
+    if (weak.length) {
+      c.appendChild(el('h3', 'topic-group', 'Стоит повторить'));
+      var wl = el('ul', 'topic-list');
+      weak.forEach(function (t) {
+        var li = el('li', 'topic-weak'), body = el('div', 'topic-body');
+        body.appendChild(el('strong', null, t.name));
+        body.appendChild(el('span', null, t.last_mistake ? 'Ошибка: ' + t.last_mistake : t.subject_name));
+        var go = el('button', 'btn btn-secondary btn-sm', 'Разобрать'); go.type = 'button';
+        go.addEventListener('click', function () {
+          window.ViggoApp.compose('Давай разберём тему «' + t.name + '».' + (t.last_mistake ? ' В прошлый раз я ошибся: ' + t.last_mistake + '.' : '') +
+            ' Объясни, где обычно ошибаются, и проверь меня одним вопросом.');
+        });
+        li.appendChild(body); li.appendChild(go); li.appendChild(forgetBtn(t, li)); wl.appendChild(li);
+      });
+      c.appendChild(wl);
+    }
+    [['Получается', strong, 'chip-strong'], ['Изучаешь', learning, '']].forEach(function (g) {
+      if (!g[1].length) return;
+      c.appendChild(el('h3', 'topic-group', g[0]));
+      var ul = el('ul', 'topic-chips');
+      g[1].forEach(function (t) {
+        var li = el('li', g[2]); li.appendChild(el('span', null, t.name)); li.appendChild(forgetBtn(t, li)); ul.appendChild(li);
+      });
+      c.appendChild(ul);
+    });
+    return c;
   }
 
   window.ViggoProgress = {

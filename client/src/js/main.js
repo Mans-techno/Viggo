@@ -43,6 +43,13 @@
   }
 
   window.ViggoApp = {
+    // Разобрать тему в новом диалоге: переходим в чат и подставляем вопрос
+    compose: function (text) {
+      try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ }
+      location.hash = '';
+      if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
+      window.ViggoChat.compose(text);
+    },
     // Открыть диалог с экрана «Прогресс»
     openConversation: function (id) {
       try { localStorage.setItem('viggo:conv', String(id)); } catch (e) { /* без хранилища */ }

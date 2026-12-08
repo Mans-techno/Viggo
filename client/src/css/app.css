@@ -108,3 +108,18 @@ body { text-rendering: auto; }
 .empty-progress { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-10) var(--space-4); text-align: center; }
 .empty-progress p { color: var(--text-muted); max-width: 36ch; }
 @media (max-width: 420px) { .stat { padding: var(--space-3); } .stat span { font-size: var(--text-xs); } }
+
+/* Темы в памяти ученика */
+.topic-group { font-size: var(--text-sm); font-weight: 600; color: var(--text-muted); margin-top: var(--space-2); }
+.topic-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.topic-list li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: var(--radius-md); background: var(--surface-2); }
+.topic-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.topic-body strong { font-size: var(--text-sm); font-weight: 600; }
+.topic-body span { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; }
+.topic-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.topic-chips li { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 12px; border-radius: var(--radius-pill);
+  background: var(--surface-2); font-size: var(--text-sm); max-width: 100%; }
+.topic-chips li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topic-chips li.chip-strong { background: var(--accent-soft); }
+.topic-x { width: 32px; height: 32px; flex: 0 0 32px; font-size: 18px; line-height: 1; color: var(--text-faint); }

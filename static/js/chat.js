@@ -467,6 +467,11 @@
 
   /* ---------- Старт ---------- */
   window.ViggoChat.open = function (id) { closeSide(); openConv(id); };
+  // Новый диалог с готовым текстом (с экрана «Прогресс»): ученик сам решает, отправить ли
+  window.ViggoChat.compose = function (text) {
+    closeSide(); openConv(null);
+    setTimeout(function () { input.value = text; autosize(); input.focus(); }, 0);
+  };
   var startId = savedConv();
   loadConvs().then(function () { openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null); });
   loadFacts();

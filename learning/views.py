@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 
@@ -14,7 +15,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from accounts.views import SecureAPIView
 
 from . import ai, subjects
-from .models import Conversation, MemoryFact, Message
+from .models import Conversation, MemoryFact, Message, TopicProgress
 
 MAX_MESSAGE = 4000
 log = logging.getLogger("viggo.chat")
@@ -120,8 +121,12 @@ class MessagesView(SecureAPIView):
         return Response(reply_payload(conv, user_msg, bot_msg, learned), status=status.HTTP_201_CREATED)
 
 
+MAX_TOPICS = 200
+
+
 def context_for(conv, user):
     facts = list(user.memory.values_list("text", flat=True))
+    user._topics = list(user.topics.all()[:60])  # свежие темы — для подсказки модели
     # Демо-ответы в контекст модели не попадают
     history = [{"role": m.role, "content": m.content}
                for m in conv.messages.filter(is_demo=False).order_by("-created_at", "-id")[: ai.HISTORY_LIMIT]][::-1]
@@ -135,7 +140,7 @@ def stream_answer(conv, user, user_msg, learned):
     клиент всё равно получит те же строки разом в конце.
     """
     facts, history = context_for(conv, user)
-    system = ai.build_system_prompt(user, facts)
+    system = ai.build_system_prompt(user, facts, user._topics)
 
     def line(obj):
         return (json.dumps(obj, ensure_ascii=False) + "\n").encode()
@@ -164,6 +169,16 @@ def stream_answer(conv, user, user_msg, learned):
             log.exception("Поток ответа прервался")
         payload = await sync_to_async(save)(parts, result)
         yield line({"type": "done", **payload})
+        # После ответа (ученик уже видит его целиком) — отмечаем тему в памяти ученика
+        if user.auto_memory and not payload["demo"]:
+            try:
+                known = [t.name for t in user._topics]
+                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known), 25)
+                if found:
+                    topic = await sync_to_async(record_topic)(user, found)
+                    yield line({"type": "topic", "topic": TopicSerializer(topic).data})
+            except Exception:
+                log.warning("Не удалось обновить память о темах", exc_info=True)
 
     resp = StreamingHttpResponse(events(), content_type="application/x-ndjson; charset=utf-8", status=201)
     resp["Cache-Control"] = "no-cache, no-transform"
@@ -174,7 +189,7 @@ def stream_answer(conv, user, user_msg, learned):
 def answer_for(conv, user):
     """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
     facts, history = context_for(conv, user)
-    reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts), history)
+    reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts, user._topics), history)
     demo = reply is None
     if demo:
         reply = ai.demo_reply(user, facts)
@@ -234,6 +249,53 @@ def remember(user, text):
     return learned
 
 
+class TopicSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(read_only=True)
+    subject_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TopicProgress
+        fields = ["id", "name", "subject", "subject_name", "status", "asked", "understood", "mistakes",
+                  "last_mistake", "updated_at"]
+
+    def get_subject_name(self, obj):
+        return subjects.NAMES.get(obj.subject, "Другое")
+
+
+def record_topic(user, found):
+    """Сохраняет итог разбора вопроса в память ученика о темах."""
+    key = found["topic"].lower()
+    topic = user.topics.filter(key=key).first()
+    if topic is None:
+        if user.topics.count() >= MAX_TOPICS:
+            user.topics.order_by("updated_at").first().delete()  # забываем самую давнюю тему
+        topic = TopicProgress(user=user, key=key, name=found["topic"], subject=found["subject"])
+    if found["signal"] == "understood":
+        topic.understood += 1
+    elif found["signal"] == "mistake":
+        topic.mistakes += 1
+        topic.last_mistake = found["mistake"] or topic.last_mistake
+    else:
+        topic.asked += 1
+    topic.save()
+    return topic
+
+
+class TopicsView(SecureAPIView):
+    def get(self, request):
+        return Response({"topics": TopicSerializer(request.user.topics.all(), many=True).data})
+
+    def delete(self, request):
+        request.user.topics.all().delete()
+        return Response(status=204)
+
+
+class TopicItemView(SecureAPIView):
+    def delete(self, request, pk):
+        get_object_or_404(TopicProgress, pk=pk, user=request.user).delete()
+        return Response(status=204)
+
+
 class MemoryView(SecureAPIView):
     def get(self, request):
         return Response({"facts": FactSerializer(request.user.memory.all(), many=True).data})
@@ -248,7 +310,9 @@ class MemoryView(SecureAPIView):
         return Response({"fact": FactSerializer(fact).data}, status=201)
 
     def delete(self, request):
+        # «Очистить память» забывает и факты, и темы с ошибками
         request.user.memory.all().delete()
+        request.user.topics.all().delete()
         return Response(status=204)
 
 
@@ -326,4 +390,5 @@ class ProgressView(SecureAPIView):
             "subjects": subj,
             "recent": recent,
             "subject_names": subjects.NAMES,
+            "topics": TopicSerializer(user.topics.all()[:60], many=True).data,
         })

@@ -25,7 +25,7 @@ STYLES = {
 LANGS = {"ru": "русском", "en": "английском", "tg": "таджикском"}
 
 
-def build_system_prompt(user, facts):
+def build_system_prompt(user, facts, topics=()):
     lines = [
         "Ты Viggo — ИИ-наставник. Помогаешь учиться: программированию, базам данных, математике, "
         "физике, языкам и другим предметам. Объясняешь понятно, точно и без воды.",
@@ -51,7 +51,25 @@ def build_system_prompt(user, facts):
     if facts:
         lines.append("Что ты знаешь об ученике (учитывай, но не перечисляй без повода):\n- "
                      + "\n- ".join(f[:200] for f in facts[:MAX_FACTS]))
+    lines += topic_lines(topics)
     return "\n".join(lines)
+
+
+def topic_lines(topics):
+    """Память ученика о темах для системной подсказки: опирайся на понятое, внимательнее там, где ошибки."""
+    weak = [t for t in topics if t.status == "weak"][:6]
+    strong = [t.name for t in topics if t.status == "strong"][:8]
+    learning = [t.name for t in topics if t.status == "learning"][:6]
+    out = []
+    if strong:
+        out.append("Темы, которые ученик уже понимает (на них можно опираться в объяснениях): " + ", ".join(strong) + ".")
+    if weak:
+        out.append("Где ученик ошибался (в этих темах объясняй внимательнее; если вопрос рядом — "
+                   "мягко напомни про прошлую ошибку):\n- "
+                   + "\n- ".join(f"{t.name}" + (f" — {t.last_mistake}" if t.last_mistake else "") for t in weak))
+    if learning:
+        out.append("Недавно изучал: " + ", ".join(learning) + ".")
+    return out
 
 
 def demo_reply(user, facts):
@@ -394,6 +412,67 @@ def _provider_code(body):
         return str(err.get("code") or err.get("type") or "")[:60]
     except (ValueError, AttributeError):
         return ""
+
+
+# ---------- Память о темах ----------
+TOPIC_SUBJECTS = ("sql", "python", "programming", "math", "english", "physics", "chemistry", "history", "other")
+TOPIC_PROMPT = (
+    "Ты помогаешь учебной платформе вести память ученика. Тебе дают вопрос ученика и ответ наставника. "
+    "Верни только JSON-объект без пояснений:\n"
+    '{"topic": "короткое название учебной темы, 1–5 слов, на языке вопроса (например «LEFT JOIN», '
+    '«Квадратные уравнения», «Present Perfect»), или null, если это не учебный вопрос (приветствие, болтовня)", '
+    '"subject": "sql | python | programming | math | english | physics | chemistry | history | other", '
+    '"signal": "asked | understood | mistake", '
+    '"mistake": "если signal = mistake — в чём ошибка ученика, до 15 слов, иначе пустая строка"}\n'
+    "understood — ученик сам верно решил, объяснил или применил тему. mistake — в сообщении ученика есть "
+    "неверное решение, ошибка в коде или неверное утверждение. Во всех остальных случаях asked. "
+    "Если тема уже есть в списке известных тем ученика — верни точно такое же название."
+)
+
+
+async def analyze_turn(question, answer, known):
+    """Определяет тему вопроса и понял ли ученик. Возвращает dict или None. Не бросает исключений."""
+    p = next(iter(providers()), None)
+    if not p:
+        return None
+    user = (f"Известные темы ученика: {', '.join(known[:40]) or 'пока нет'}\n\n"
+            f"Вопрос ученика:\n{question[:1500]}\n\nОтвет наставника:\n{answer[:1500]}")
+    payload = {"model": p["model"], "temperature": 0, "max_tokens": 400,
+               "messages": [{"role": "system", "content": TOPIC_PROMPT}, {"role": "user", "content": user}],
+               "response_format": {"type": "json_object"}}
+    if "gpt-oss" in p["model"]:
+        payload["reasoning_effort"] = "low"
+        payload["include_reasoning"] = False
+    try:
+        r = await _async_client().post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=20)
+        if r.status_code == 400:  # провайдер не понял формат или параметры — пробуем попроще
+            for k in ("response_format", "reasoning_effort", "include_reasoning"):
+                payload.pop(k, None)
+            r = await _async_client().post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=20)
+        r.raise_for_status()
+        text = clean_reply(r.json()["choices"][0]["message"]["content"] or "")
+        data = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
+        log.info("Тему не определили: %s", type(e).__name__)
+        return None
+    return clean_topic(data)
+
+
+def clean_topic(data):
+    """Проверяет ответ модели и приводит к безопасному виду (длины, допустимые значения)."""
+    if not isinstance(data, dict):
+        return None
+    name = data.get("topic")
+    if not isinstance(name, str):
+        return None
+    name = re.sub(r"\s+", " ", name).strip(" .«»\"'")[:80]
+    if len(name) < 2 or name.lower() in ("null", "none", "нет"):
+        return None
+    subject = data.get("subject") if data.get("subject") in TOPIC_SUBJECTS else "other"
+    signal = data.get("signal") if data.get("signal") in ("asked", "understood", "mistake") else "asked"
+    mistake = data.get("mistake") if isinstance(data.get("mistake"), str) else ""
+    mistake = re.sub(r"\s+", " ", mistake).strip()[:200] if signal == "mistake" else ""
+    return {"topic": name, "subject": subject, "signal": signal, "mistake": mistake}
 
 
 # ---------- Автопамять: простые правила, без отправки данных куда-либо ----------
