@@ -116,7 +116,7 @@ def assetlinks(request):
 
 def latest_release():
     """Файлы последнего выпуска приложений на GitHub. Кэш 10 минут; при ошибке — пусто."""
-    cached = cache.get("viggo:release")
+    cached = cache.get("viggo:release:v2")
     if cached is not None:
         return cached
     found = {}
@@ -142,7 +142,7 @@ def latest_release():
                 found["date"] = f"{int(d)} {months[int(m) - 1]} {y}"
     except (requests.RequestException, ValueError, KeyError) as e:
         log.warning("Не удалось получить выпуск приложений: %s", type(e).__name__)
-    cache.set("viggo:release", found, 600)
+    cache.set("viggo:release:v2", found, 600)
     return found
 
 
