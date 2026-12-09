@@ -29,12 +29,6 @@
 
   var LEVELS = { beginner: 'Начинающий', intermediate: 'Средний', advanced: 'Продвинутый' };
   var STYLES = { steps: 'По шагам', short: 'Кратко', detailed: 'Подробно с примерами' };
-  var SUGGEST = [
-    ['SQL', 'Объясни JOIN на простом примере с двумя таблицами'],
-    ['Python', 'Чем список отличается от кортежа? Покажи код'],
-    ['Математика', 'Как решать квадратные уравнения через дискриминант?'],
-    ['Английский', 'Когда использовать Present Perfect, а когда Past Simple?']
-  ];
 
   var convs = [];
   var activeId = null;
@@ -142,14 +136,6 @@
     var name = userName.split(' ')[0];
     w.appendChild(el('h1', null, name ? 'Привет, ' + name + '!' : 'Привет!'));
     w.appendChild(el('p', null, 'Спроси о любой теме — объясню по шагам, с примерами и кодом.'));
-    var s = el('div', 'suggest');
-    SUGGEST.forEach(function (x) {
-      var b = el('button'); b.type = 'button';
-      b.appendChild(el('span', null, x[0])); b.appendChild(document.createTextNode(x[1]));
-      b.addEventListener('click', function () { input.value = x[1]; autosize(); send(); });
-      s.appendChild(b);
-    });
-    if (pref('suggestions', true)) w.appendChild(s);
     thread.appendChild(w);
   }
 
