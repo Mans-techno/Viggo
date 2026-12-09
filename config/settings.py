@@ -216,9 +216,7 @@ VIGGO_CREATOR = os.environ.get("VIGGO_CREATOR", "Мухаммадамин").stri
 # Что Viggo рассказывает о создателе. Только публичное; поменять можно переменной в Vercel.
 VIGGO_CREATOR_ABOUT = os.environ.get("VIGGO_CREATOR_ABOUT", (
     "Мухаммадамин — разработчик из Таджикистана и основатель Viggo. Изучает программирование и веб-разработку "
-    "(Python, базы данных, API), сам ведёт занятия по SQL и базам данных для своих учеников. Viggo он создал, "
-    "чтобы любой ученик мог получить понятное объяснение в любое время. Его портфолио: "
-    "muhammadamin-zeta.vercel.app, связаться можно в Telegram: @Mansch1k."
+    "(Python, базы данных, API). Viggo он создал, чтобы любой ученик мог получить понятное объяснение в любое время."
 )).strip()
 VISION_MODEL = os.environ.get("VISION_MODEL", "qwen/qwen3.8-27b").strip()   # модель, которая видит фото
 SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "whisper-large-v3-turbo").strip()  # распознавание голосовых
