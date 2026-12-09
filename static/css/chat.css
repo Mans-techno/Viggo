@@ -53,7 +53,7 @@
 .top-status { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-faint); font-size: var(--text-xs); }
 .top-status .dot { width: 7px; height: 7px; flex-basis: 7px; box-shadow: none; }
 .offline-bar { padding: var(--space-2) var(--space-4); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--text); font-size: var(--text-sm); text-align: center; }
-.scroll { flex: 1; overflow-y: auto; padding: var(--space-8) var(--space-4) var(--space-6); overscroll-behavior: contain; }
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: var(--space-8) var(--space-4) var(--space-6); overscroll-behavior: contain; }
 .thread { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-6); }
 
 /* Сообщения */
@@ -250,7 +250,9 @@ span.md-math-block { display: block; }
 .md-table { overflow-wrap: normal; -webkit-overflow-scrolling: touch; }
 .md-table table { width: auto; min-width: 100%; }
 .md-table th, .md-table td { overflow-wrap: normal; word-break: normal; hyphens: auto; min-width: 7.5em; max-width: 22em; }
-.md-table code, .md-code { white-space: nowrap; }
+.md-table code { white-space: nowrap; }
+/* Длинный `код` в тексте переносится, а не раздвигает ответ вбок */
+.md-code { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 /* На телефоне ответ Viggo занимает всю ширину: значок сверху, а не слева */
 @media (max-width: 560px) {
@@ -261,3 +263,7 @@ span.md-math-block { display: block; }
 }
 
 .main.is-drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
+
+/* Ничто внутри ответа не шире экрана: таблицы, код и формулы прокручиваются сами */
+.thread, .md, .md > *, .md li { min-width: 0; max-width: 100%; }
+.md pre, .md-math-block, .md-table { max-width: 100%; }
