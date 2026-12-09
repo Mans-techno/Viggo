@@ -50,7 +50,7 @@
           </ol>
         </div>
       </div>
-      {% if release.version %}<p class="faint small">Версия {{ release.version }}</p>{% endif %}
+      {% if release.version %}<p class="faint small">Версия {{ release.number|default:release.version }}{% if release.date %} от {{ release.date }}{% endif %}</p>{% endif %}
     </section>
     {% else %}
     <div class="note">

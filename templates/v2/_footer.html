@@ -4,7 +4,7 @@
     <div class="footer-about">
       <a class="brand" href="/"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
       <p class="muted small">Персональный AI-наставник, который подстраивается под твой уровень и помнит, что ты уже прошёл.</p>
-      <p class="faint small">{{ MODEL_NAME }} {{ MODEL_VERSION }}</p>
+      <p class="faint small">{{ MODEL_NAME }} {{ MODEL_VERSION }}{% if APP_RELEASE.date %} · обновлено {{ APP_RELEASE.date }}{% endif %}</p>
     </div>
     <nav aria-label="Возможности">
       <h2 class="footer-title">Возможности</h2>

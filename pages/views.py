@@ -1,3 +1,4 @@
+import re
 import json
 import logging
 
@@ -128,7 +129,17 @@ def latest_release():
                 kind = "android" if name.endswith(".apk") else "windows" if name.endswith(".exe") else None
                 if kind:
                     found[kind] = {"url": a["browser_download_url"], "size_mb": round(a.get("size", 0) / 1048576, 1)}
-            found["version"] = r.json().get("tag_name", "")
+            data = r.json()
+            found["version"] = data.get("tag_name", "")
+            num = re.search(r"(\d+)$", found["version"])
+            if num:
+                found["number"] = "0.3." + num.group(1)  # как в «О приложении»: 0.3.<номер сборки>
+            published = (data.get("published_at") or "")[:10]
+            if published:
+                y, m, d = published.split("-")
+                months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа",
+                          "сентября", "октября", "ноября", "декабря"]
+                found["date"] = f"{int(d)} {months[int(m) - 1]} {y}"
     except (requests.RequestException, ValueError, KeyError) as e:
         log.warning("Не удалось получить выпуск приложений: %s", type(e).__name__)
     cache.set("viggo:release", found, 600)
