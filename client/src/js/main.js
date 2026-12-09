@@ -21,6 +21,12 @@
     $('acc-email').textContent = 'Ты вошёл как ' + u.email;
     $('ph-name').textContent = u.name || ''; $('ph-email').textContent = u.email || '';
     $('ph-initial').textContent = (u.name || 'V').charAt(0).toUpperCase();
+    var nopass = u.has_password === false;
+    $('p-current-field').hidden = nopass; $('pw-google').hidden = !nopass;
+    $('pw-title').textContent = nopass ? 'Задать пароль' : 'Сменить пароль';
+    $('pw-submit').textContent = nopass ? 'Задать пароль' : 'Сменить пароль';
+    $('d-pass-label').textContent = nopass ? 'Твоя почта для подтверждения' : 'Пароль для подтверждения';
+    $('d-pass').type = nopass ? 'email' : 'password';
     $('owner-group').hidden = !u.is_owner;
   }
 
@@ -141,6 +147,7 @@
       if (r.ok) {
         setUser(r.data.user);
         pass.value = '';
+        updateBanner();
         location.hash = '';
         UI.busy(btn, false);
         route();
@@ -150,6 +157,104 @@
       if (!Viggo.showFieldErrors(form, r.data)) { err.textContent = r.data.error || 'Не получилось. Попробуй ещё раз.'; err.hidden = false; }
     });
   });
+
+  /* ---------- Вход через Google (в обычном браузере, приложение ждёт результат) ---------- */
+  var google = null;  // { state, verifier, url, timer, until }
+  function openOutside(url) {
+    var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function googleWaiting(on) {
+    $('google-wait').hidden = !on; form.hidden = on;
+    document.querySelector('.auth-switch').hidden = on;
+  }
+  function googleSave() { try { if (google) localStorage.setItem('viggo:google', JSON.stringify({ state: google.state, verifier: google.verifier, url: google.url, until: google.until })); else localStorage.removeItem('viggo:google'); } catch (e) {} }
+  function googleStop() { if (google && google.timer) clearTimeout(google.timer); google = null; googleSave(); googleWaiting(false); }
+  function googlePoll() {
+    if (!google) return;
+    if (Date.now() > google.until) { googleStop(); Viggo.toast('Время входа вышло. Нажми «Продолжить с Google» ещё раз.', 'error'); return; }
+    var g = google;
+    Viggo.googlePoll(g.state, g.verifier).then(function (r) {
+      if (google !== g) return;
+      if (r.status === 202) { g.timer = setTimeout(googlePoll, 2000); return; }
+      googleStop();
+      if (r.ok && r.data.user) {
+        setUser(r.data.user); location.hash = ''; route(); updateBanner();
+        if (r.data.created) Viggo.toast('Аккаунт создан. Добро пожаловать в Viggo!', 'success');
+        return;
+      }
+      var err = $('form-error'); err.textContent = r.data.error || 'Не получилось войти через Google'; err.hidden = false;
+    }, function () { if (google === g) g.timer = setTimeout(googlePoll, 3000); });
+  }
+  $('google-btn').addEventListener('click', function () {
+    var btn = this, bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    var verifier = hex(bytes);
+    UI.busy(btn, true);
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (h) {
+      return Viggo.googleStart(hex(h));
+    }).then(function (r) {
+      UI.busy(btn, false);
+      if (!r.ok) { var err = $('form-error'); err.textContent = r.data.error || 'Вход через Google сейчас недоступен'; err.hidden = false; return; }
+      google = { state: r.data.state, verifier: verifier, url: r.data.url, until: Date.now() + 9 * 60 * 1000 };
+      googleSave(); googleWaiting(true);
+      openOutside(r.data.url);
+      google.timer = setTimeout(googlePoll, 2500);
+    }, function () { UI.busy(btn, false); Viggo.toast('Нет связи с сервером', 'error'); });
+  });
+  // Если Android перезапустил приложение, пока шёл вход в браузере, — продолжаем ждать
+  (function () {
+    var g = null; try { g = JSON.parse(localStorage.getItem('viggo:google') || 'null'); } catch (e) {}
+    if (g && g.until > Date.now() && !Viggo.hasSession()) { google = g; googleWaiting(true); google.timer = setTimeout(googlePoll, 500); }
+    else { try { localStorage.removeItem('viggo:google'); } catch (e) {} }
+  })();
+  $('google-reopen').addEventListener('click', function () { if (google) openOutside(google.url); });
+  $('google-cancel').addEventListener('click', googleStop);
+  // Вернулись в приложение из браузера — проверяем сразу, не дожидаясь таймера
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && google) { clearTimeout(google.timer); googlePoll(); }
+  });
+
+  /* ---------- Новая версия приложения ---------- */
+  function buildOf(v) { var m = /(\d+)$/.exec(String(v || '')); return m ? parseInt(m[1], 10) : 0; }
+  var IS_WIN = /tauri/.test(location.hostname) || location.protocol === 'tauri:';
+  var lastUpdateCheck = 0;
+  function serverInfo() {
+    return Viggo.publicGet('/api/app/version/').then(function (r) {
+      if (r.ok) {
+        $('google-btn').hidden = !r.data.google; $('google-or').hidden = !r.data.google;
+      }
+      return r;
+    });
+  }
+  function updateBanner() {
+    lastUpdateCheck = Date.now();
+    serverInfo().then(function (r) {
+      var mine = buildOf(window.VIGGO_CONFIG.version);
+      if (!Viggo.hasSession() || !r.ok || !r.data.build || !mine || r.data.build <= mine) { $('update-bar').hidden = true; return; }
+      var later = 0; try { later = parseInt(localStorage.getItem('viggo:update-later') || '0', 10); } catch (e) {}
+      if (later === r.data.build) return;  // эту версию уже отложили — напомним о следующей
+      $('update-bar-ver').textContent = ' 0.3.' + r.data.build;
+      var link = (IS_WIN ? r.data.windows : r.data.android) || r.data.page;
+      $('update-bar-go').href = link;
+      $('update-bar').dataset.build = r.data.build;
+      $('update-bar').hidden = false;
+    });
+  }
+  $('update-bar-go').addEventListener('click', function (e) {
+    e.preventDefault(); openOutside(this.href);
+    Viggo.toast('Скачивается новая версия. Установи её поверх этой — вход и чаты сохранятся.', 'info');
+  });
+  $('update-bar-close').addEventListener('click', function () {
+    try { localStorage.setItem('viggo:update-later', $('update-bar').dataset.build || '0'); } catch (e) {}
+    $('update-bar').hidden = true;
+  });
+  // Проверяем при запуске и при возвращении в приложение (не чаще раза в 3 часа)
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && Date.now() - lastUpdateCheck > 3 * 3600 * 1000) updateBanner();
+  });
+  setTimeout(updateBanner, 1500);
 
   // «Условия» и «Конфиденциальность» — внутри приложения, без сайта
   document.querySelectorAll('[data-doc]').forEach(function (b) {
@@ -425,7 +530,8 @@
       if (r.ok) {
         if (r.data.access) Viggo.setTokens(r.data.access, r.data.refresh);
         f.reset(); Viggo.showFieldErrors(f, {});
-        Viggo.toast('Пароль изменён. Другие устройства вышли из аккаунта.', 'success');
+        Viggo.toast('Пароль сохранён. Другие устройства вышли из аккаунта.', 'success');
+        Viggo.get('/api/auth/me/').then(function (m) { if (m.ok && m.data.user) setUser(m.data.user); });
       } else if (!Viggo.showFieldErrors(f, r.data, { current_password: 'p-current', new_password: 'p-new' })) Viggo.toast(r.data.error || 'Не удалось сменить пароль', 'error');
     });
   });
@@ -455,7 +561,7 @@
   $('delete-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = this, pwd = $('d-pass').value;
-    if (!pwd) { Viggo.showFieldErrors(f, { fields: { 'd-pass': 'Введи пароль' } }); return; }
+    if (!pwd) { Viggo.showFieldErrors(f, { fields: { 'd-pass': $('d-pass').type === 'email' ? 'Введи свою почту' : 'Введи пароль' } }); return; }
     confirmThen('Удалить аккаунт навсегда?', 'Аккаунт, диалоги и память исчезнут. Вернуть их будет нельзя.', 'Удалить аккаунт', function () {
       Viggo.post('/api/auth/delete/', { password: pwd }).then(function (r) {
         if (r.ok) { Viggo.setTokens(null); location.replace(location.pathname); }

@@ -946,3 +946,99 @@ def test_unrating_removes_example():
     assert TrainingExample.objects.count() == 1
     post(c, f"/api/messages/{a.id}/rate/", {"value": 0})
     assert TrainingExample.objects.count() == 0
+
+
+# ---------- Вход через Google ----------
+def _google_settings(settings):
+    settings.GOOGLE_CLIENT_ID = "cid.apps.googleusercontent.com"
+    settings.GOOGLE_CLIENT_SECRET = "secret"
+
+
+def _id_token(**claims):
+    import base64 as b64
+    body = {"aud": "cid.apps.googleusercontent.com", "iss": "https://accounts.google.com", "email_verified": True, **claims}
+    enc = lambda d: b64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return enc({"alg": "RS256"}) + "." + enc(body) + ".sig"
+
+
+def _google_login(settings, monkeypatch, email="new@gmail.com", name="Нодира"):
+    import hashlib
+    from accounts import google
+    _google_settings(settings)
+    app = client()
+    verifier = "v" * 40
+    r = app.post("/api/auth/google/start/", {"verifier_hash": hashlib.sha256(verifier.encode()).hexdigest()},
+                 content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 200
+    state = r.json()["state"]
+    assert app.post("/api/auth/google/poll/", {"state": state, "verifier": verifier}, content_type="application/json",
+                    HTTP_X_VIGGO_CLIENT="app").status_code == 202
+    browser = Client()
+    go = browser.get(r.json()["url"].split("testserver", 1)[1])
+    assert go.status_code == 302 and "accounts.google.com" in go["Location"] and state in go["Location"]
+
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self): return {"id_token": _id_token(email=email, given_name=name)}
+    monkeypatch.setattr(google.requests, "post", lambda *a, **k: Resp())
+    cb = browser.get(f"/api/auth/google/callback/?state={state}&code=abc")
+    assert cb.status_code == 200 and "Готово" in cb.content.decode()
+    # чужой секрет не подходит
+    assert app.post("/api/auth/google/poll/", {"state": state, "verifier": "x" * 40}, content_type="application/json",
+                    HTTP_X_VIGGO_CLIENT="app").status_code == 403
+    done = app.post("/api/auth/google/poll/", {"state": state, "verifier": verifier}, content_type="application/json",
+                    HTTP_X_VIGGO_CLIENT="app")
+    assert done.status_code == 200 and done.json()["access"] and done.json()["refresh"]
+    # второй раз вход не выдаётся
+    assert app.post("/api/auth/google/poll/", {"state": state, "verifier": verifier}, content_type="application/json",
+                    HTTP_X_VIGGO_CLIENT="app").status_code == 410
+    return done.json()
+
+
+def test_google_creates_passwordless_account(settings, monkeypatch):
+    data = _google_login(settings, monkeypatch)
+    assert data["created"] is True and data["user"]["email"] == "new@gmail.com"
+    assert data["user"]["name"] == "Нодира" and data["user"]["has_password"] is False
+    from accounts.models import User
+    u = User.objects.get(email="new@gmail.com")
+    assert not u.has_usable_password()
+    # пароль можно задать без текущего
+    h = {"HTTP_AUTHORIZATION": "Bearer " + data["access"]}
+    r = Client().post("/api/auth/password/", {"new_password": "Новый-пароль-2026"}, content_type="application/json", **h)
+    assert r.status_code == 200
+    u.refresh_from_db()
+    assert u.check_password("Новый-пароль-2026")
+
+
+def test_google_logs_into_existing_account(settings, monkeypatch):
+    c = client(); register(c)
+    data = _google_login(settings, monkeypatch, email="AMIR@example.com")
+    assert data["created"] is False and data["user"]["email"] == "amir@example.com"
+
+
+def test_google_hidden_until_configured(settings):
+    settings.GOOGLE_CLIENT_ID = ""
+    assert Client().get("/api/app/version/").json()["google"] is False
+    r = Client().post("/api/auth/google/start/", {"verifier_hash": "a" * 64}, content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    assert r.status_code == 503
+    _google_settings(settings)
+    assert Client().get("/api/app/version/").json()["google"] is True
+
+
+def test_google_rejects_unverified_email(settings, monkeypatch):
+    import hashlib
+    from accounts import google
+    _google_settings(settings)
+    app = client()
+    r = app.post("/api/auth/google/start/", {"verifier_hash": hashlib.sha256(b"vv").hexdigest()}, content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    state = r.json()["state"]
+
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self): return {"id_token": _id_token(email="x@gmail.com", email_verified=False)}
+    monkeypatch.setattr(google.requests, "post", lambda *a, **k: Resp())
+    Client().get(f"/api/auth/google/callback/?state={state}&code=abc")
+    from accounts.models import User
+    assert not User.objects.filter(email="x@gmail.com").exists()
+    p = app.post("/api/auth/google/poll/", {"state": state, "verifier": "vv"}, content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    assert p.status_code == 400

@@ -57,7 +57,19 @@
         <button type="button" class="linklike forgot" id="forgot">Забыли пароль?</button>
       </div>
       <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit"><span id="submit-text">Войти</span></button>
+      <div class="or" id="google-or" hidden><span>или</span></div>
+      <button class="btn btn-secondary btn-lg btn-block google-btn" type="button" id="google-btn" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.3.6 4.5 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>
+        <span>Продолжить с Google</span>
+      </button>
     </form>
+    <div class="google-wait" id="google-wait" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <h2>Заверши вход в браузере</h2>
+      <p class="muted">Выбери аккаунт Google в открывшемся окне и вернись сюда — Viggo войдёт сам.</p>
+      <button class="btn btn-secondary" type="button" id="google-reopen">Открыть ещё раз</button>
+      <button class="linklike" type="button" id="google-cancel">Отмена</button>
+    </div>
 
     <p class="auth-foot faint small" id="foot-login">Вопросы и помощь — в <a href="https://t.me/Mansch1k" data-external>Telegram</a>.</p>
 
@@ -236,6 +248,13 @@
 </div>
 
 <!-- ================= Настройки ================= -->
+<div class="update-bar" id="update-bar" role="status" hidden>
+  <span class="update-dot" aria-hidden="true"></span>
+  <span class="update-text"><b>Вышла новая версия Viggo</b><span id="update-bar-ver"></span></span>
+  <a class="btn btn-primary btn-sm" id="update-bar-go" href="#" rel="noopener">Обновить</a>
+  <button class="icon-btn" type="button" id="update-bar-close" aria-label="Напомнить позже"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
 <div class="screen settings" id="screen-help" hidden>
   <header class="settings-top">
     <button class="icon-btn" type="button" data-go="chat" aria-label="Назад">
@@ -398,8 +417,9 @@
           <div class="set-row"><p>Закрыть вход на всех остальных телефонах и компьютерах.</p><button class="btn btn-secondary" type="button" id="logout-all">Выйти на других</button></div>
         </div>
         <form class="set-card" id="password-form" novalidate>
-          <h2>Сменить пароль</h2>
-          <div class="field">
+          <h2 id="pw-title">Сменить пароль</h2>
+          <p id="pw-google" hidden>Ты входишь через Google. Можно задать пароль, чтобы входить и по почте.</p>
+          <div class="field" id="p-current-field">
             <label class="label" for="p-current">Текущий пароль</label>
             <input class="input" id="p-current" type="password" autocomplete="current-password">
             <p class="field-error" id="err-p-current"></p>
@@ -410,7 +430,7 @@
             <p class="field-error" id="err-p-new"></p>
           </div>
           <p>После смены пароля все другие устройства выйдут из аккаунта.</p>
-          <div class="set-row"><span></span><button class="btn btn-primary" type="submit">Сменить пароль</button></div>
+          <div class="set-row"><span></span><button class="btn btn-primary" type="submit" id="pw-submit">Сменить пароль</button></div>
         </form>
       </section>
 
@@ -427,7 +447,7 @@
           <h2>Удалить аккаунт</h2>
           <p>Аккаунт, диалоги и память удалятся навсегда. Вернуть их будет нельзя.</p>
           <div class="field">
-            <label class="label" for="d-pass">Пароль для подтверждения</label>
+            <label class="label" for="d-pass" id="d-pass-label">Пароль для подтверждения</label>
             <input class="input" id="d-pass" type="password" autocomplete="current-password">
             <p class="field-error" id="err-d-pass"></p>
           </div>

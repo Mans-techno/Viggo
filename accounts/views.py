@@ -160,8 +160,12 @@ class DeleteAccountView(AuthThrottled):
     def post(self, request):
         s = DeleteAccountSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        if not request.user.check_password(s.validated_data["password"]):
-            return Response({"error": "Неверный пароль"}, status=status.HTTP_400_BAD_REQUEST)
+        given = s.validated_data["password"]
+        if request.user.has_usable_password():
+            if not request.user.check_password(given):
+                return Response({"error": "Неверный пароль"}, status=status.HTTP_400_BAD_REQUEST)
+        elif given.strip().lower() != request.user.email.lower():
+            return Response({"error": "Введи свою почту, чтобы подтвердить удаление"}, status=status.HTTP_400_BAD_REQUEST)
         blacklist_all(request.user)
         request.user.delete()
         return clear_token_cookies(Response({"ok": True}))

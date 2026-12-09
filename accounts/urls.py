@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import google, views
 
 urlpatterns = [
     path("csrf/", views.CsrfView.as_view()),
@@ -14,4 +14,8 @@ urlpatterns = [
     path("logout-others/", views.LogoutOthersView.as_view()),
     path("reset/request/", views.ResetRequestView.as_view()),
     path("reset/confirm/", views.ResetConfirmView.as_view()),
+    path("google/start/", google.StartView.as_view()),
+    path("google/go/", google.go),
+    path("google/callback/", google.callback),
+    path("google/poll/", google.PollView.as_view()),
 ]

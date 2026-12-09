@@ -37,3 +37,5 @@
 .faq details[open] summary::after { content: "−"; }
 .faq details p { padding: 0 var(--space-5) var(--space-5); color: var(--text-muted); }
 .lead.left { margin-bottom: var(--space-6); }
+.page-center { text-align: center; }
+.page-center .btn { margin: var(--space-4) 0; }

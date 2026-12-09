@@ -7,8 +7,13 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined", "is_owner")
-        read_only_fields = ("id", "email", "date_joined", "is_owner")
+        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined", "is_owner", "has_password")
+        read_only_fields = ("id", "email", "date_joined", "is_owner", "has_password")
+
+    has_password = serializers.SerializerMethodField()
+
+    def get_has_password(self, user):
+        return user.has_usable_password()
 
     is_owner = serializers.SerializerMethodField()
 
@@ -58,12 +63,13 @@ class LoginSerializer(serializers.Serializer):
 
 
 class PasswordChangeSerializer(serializers.Serializer):
-    current_password = serializers.CharField(max_length=128)
+    current_password = serializers.CharField(max_length=128, required=False, allow_blank=True)
     new_password = serializers.CharField(max_length=128)
 
     def validate(self, attrs):
         user = self.context["request"].user
-        if not user.check_password(attrs["current_password"]):
+        # Вошёл через Google и пароля ещё нет — можно задать без текущего
+        if user.has_usable_password() and not user.check_password(attrs.get("current_password", "")):
             raise serializers.ValidationError({"current_password": "Неверный текущий пароль"})
         try:
             password_validation.validate_password(attrs["new_password"], user)
@@ -73,4 +79,4 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 
 class DeleteAccountSerializer(serializers.Serializer):
-    password = serializers.CharField(max_length=128)
+    password = serializers.CharField(max_length=254)  # без пароля (вход через Google) — сюда вводят свою почту

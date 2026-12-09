@@ -1,0 +1,21 @@
+{% extends "v2/base.html" %}
+{% load static %}
+{% block title %}Вход через Google — Viggo{% endblock %}
+{% block head %}<meta name="robots" content="noindex"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+<main id="main" class="page">
+  <div class="container page-narrow page-center">
+    <img src="{% static 'img/logo-mark.png' %}" alt="" width="72" height="72">
+    {% if ok %}
+    <h1 class="page-title">Готово{% if name %}, {{ name }}{% endif %}!</h1>
+    <p class="lead">Ты вошёл в Viggo через Google. Вернись в приложение — оно откроется само через пару секунд.</p>
+    <p><a class="btn btn-primary btn-lg" href="viggo://auth">Вернуться в Viggo</a></p>
+    <p class="faint small">На компьютере просто переключись на окно Viggo. Эту вкладку можно закрыть.</p>
+    {% else %}
+    <h1 class="page-title">Не получилось войти</h1>
+    <p class="lead">{{ error }}</p>
+    <p><a class="btn btn-secondary btn-lg" href="viggo://auth">Вернуться в Viggo</a></p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

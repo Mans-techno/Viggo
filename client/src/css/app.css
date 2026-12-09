@@ -221,3 +221,28 @@ body { -webkit-user-select: none; user-select: none; }
 .train-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
 .train-stats a { cursor: default; }
 .help-contact { justify-self: start; margin-top: var(--space-4); }
+
+/* Вход через Google */
+.or { display: flex; align-items: center; gap: var(--space-3); color: var(--text-faint); font-size: var(--text-xs); margin: var(--space-1) 0; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.google-btn { gap: var(--space-3); }
+.google-btn svg { width: 20px; height: 20px; flex: none; }
+.google-wait { display: grid; justify-items: center; gap: var(--space-3); text-align: center; padding: var(--space-6) 0; }
+.google-wait h2 { font-family: var(--font-display); font-size: var(--text-xl); }
+.google-wait p { max-width: 32ch; }
+.spinner { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* Плашка «Вышла новая версия» */
+.update-bar { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 76px);
+  width: min(560px, calc(100% - 2 * var(--space-3))); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-lg, 16px);
+  background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.update-bar[hidden] { display: none; }
+.update-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.update-text { flex: 1; min-width: 0; font-size: var(--text-sm); }
+.update-text b { font-weight: 600; }
+.update-text span { color: var(--text-muted); }
+.or[hidden], .google-wait[hidden], .google-btn[hidden] { display: none; }
+.google-wait .linklike { background: none; border: 0; color: var(--text-muted); padding: var(--space-2); }

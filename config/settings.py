@@ -244,6 +244,10 @@ EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", f"Viggo <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "Viggo <noreply@viggo.local>")
 EMAIL_READY = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 
+# Вход через Google: OAuth-клиент «Веб-приложение» в Google Cloud. Без них кнопка не показывается.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+
 # Владелец Viggo: видит раздел «Данные для обучения». По умолчанию — почта, с которой уходят письма.
 VIGGO_OWNER_EMAILS = {e.strip().lower() for e in os.environ.get("VIGGO_OWNER_EMAILS", EMAIL_HOST_USER or "").split(",") if e.strip()}
 

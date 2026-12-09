@@ -189,6 +189,15 @@
         return r;
       });
     },
+    // Вход через Google: начать (без входа) и спросить, вошёл ли человек в браузере
+    googleStart: function (hash) { return raw('POST', '/api/auth/google/start/', { verifier_hash: hash }); },
+    googlePoll: function (state, verifier) {
+      return raw('POST', '/api/auth/google/poll/', { state: state, verifier: verifier }).then(function (r) {
+        if (r.ok && r.data.access) setTokens(r.data.access, r.data.refresh);
+        return r;
+      });
+    },
+    publicGet: function (u) { return raw('GET', u); },
     setTokens: setTokens,
     hasSession: function () { return !!tokens; },
     onSessionEnd: function (fn) { listeners.push(fn); },

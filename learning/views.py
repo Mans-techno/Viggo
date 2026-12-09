@@ -529,7 +529,8 @@ class AppVersionView(SecureAPIView):
         num = _re.search(r"(\d+)$", rel.get("version", "") or "")
         return Response({"version": rel.get("version", ""), "build": int(num.group(1)) if num else None,
                          "android": (rel.get("android") or {}).get("url"), "windows": (rel.get("windows") or {}).get("url"),
-                         "page": request.build_absolute_uri("/download/")})
+                         "page": request.build_absolute_uri("/download/"),
+                         "google": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)})
 
 
 class RateView(SecureAPIView):
