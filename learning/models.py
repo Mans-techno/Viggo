@@ -23,6 +23,8 @@ class Message(models.Model):
     is_demo = models.BooleanField(default=False)  # демо-ответ, когда модель не в сети: не уходит в контекст
     model = models.CharField(max_length=100, blank=True)  # какая модель ответила
     client_id = models.CharField(max_length=40, blank=True, db_index=True)  # защита от двойной отправки
+    rating = models.SmallIntegerField(default=0)  # оценка ученика: 1 = 👍, -1 = 👎, 0 = нет
+    rated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]

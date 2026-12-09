@@ -21,6 +21,7 @@
     $('acc-email').textContent = 'Ты вошёл как ' + u.email;
     $('ph-name').textContent = u.name || ''; $('ph-email').textContent = u.email || '';
     $('ph-initial').textContent = (u.name || 'V').charAt(0).toUpperCase();
+    $('owner-group').hidden = !u.is_owner;
   }
 
   function show(name) {
@@ -213,7 +214,7 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', about: 'Помощь', app: 'О приложении' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', about: 'Помощь', app: 'О приложении', train: 'Данные для обучения' };
   var currentSection = '';
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
@@ -222,6 +223,7 @@
     $('mini-stats').hidden = !!currentSection || !$('mini-stats').dataset.ready;
     if (!currentSection) loadMiniStats();
     if (currentSection === 'app') checkUpdate();
+    if (currentSection === 'train') loadTraining();
     Object.keys(SECTIONS).forEach(function (k) { $('sec-' + k).hidden = k !== currentSection; });
     $('settings-title').textContent = currentSection ? SECTIONS[currentSection] : 'Настройки';
     document.querySelector('#screen-settings .settings-body').scrollTop = 0;
@@ -319,6 +321,32 @@
     g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { Prefs.set(k, b.getAttribute('data-value')); mark(); } });
     mark();
   });
+
+  // Данные для обучения своей модели: видит только владелец Viggo
+  function loadTraining() {
+    $('tr-note').textContent = 'Считаю…';
+    Viggo.get('/api/training/stats/').then(function (r) {
+      if (!r.ok) { $('tr-note').textContent = r.data.error || 'Не получилось загрузить'; return; }
+      var d = r.data;
+      $('tr-good').textContent = d.good; $('tr-bad').textContent = d.bad; $('tr-answers').textContent = d.answers;
+      $('tr-bar').style.width = Math.min(100, Math.round(d.good / d.goal * 100)) + '%';
+      $('tr-note').textContent = d.ready
+        ? 'Примеров хватает для первого обучения. Скачай файл и запускай ноутбук в Colab.'
+        : 'До первого обучения нужно около ' + d.goal + ' хороших ответов. Осталось ' + (d.goal - d.good) + '.';
+    });
+  }
+  function exportTraining(btn, bad) {
+    UI.busy(btn, true);
+    Viggo.post('/api/training/link/', {}).then(function (r) {
+      UI.busy(btn, false);
+      if (!r.ok) { UI.toast(r.data.error || 'Не получилось создать ссылку', 'error'); return; }
+      var a = document.createElement('a');
+      a.href = r.data.url + (bad ? '&bad=1' : ''); a.target = '_blank'; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+  $('tr-export').addEventListener('click', function () { exportTraining(this, false); });
+  $('tr-export-all').addEventListener('click', function () { exportTraining(this, true); });
 
   // Короткая статистика в шапке настроек
   function loadMiniStats() {

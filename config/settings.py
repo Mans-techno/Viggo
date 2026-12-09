@@ -239,6 +239,9 @@ EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", f"Viggo <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "Viggo <noreply@viggo.local>")
 EMAIL_READY = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 
+# Владелец Viggo: видит раздел «Данные для обучения». По умолчанию — почта, с которой уходят письма.
+VIGGO_OWNER_EMAILS = {e.strip().lower() for e in os.environ.get("VIGGO_OWNER_EMAILS", EMAIL_HOST_USER or "").split(",") if e.strip()}
+
 # Откуда приходят запросы приложений (их интерфейс зашит в сборку, см. config/cors.py)
 APP_ORIGINS = set(filter(None, (o.strip() for o in os.environ.get(
     "APP_ORIGINS",

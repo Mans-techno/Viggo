@@ -297,7 +297,35 @@
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
         </div>
+        <div class="menu-group" id="owner-group" hidden>
+          <a class="menu-row" href="#settings/train">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"/></svg></span>
+            <span class="menu-text"><b>Данные для обучения</b><span>Оценённые ответы для своей модели Viggo</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
       </nav>
+      <section class="set-section" id="sec-train" hidden>
+        <div class="set-card">
+          <h2>Набор для своей модели</h2>
+          <p>Ответы, которые ученики отметили 👍, становятся примерами для обучения. Перед выгрузкой из них убираются почты, телефоны, ники и имена.</p>
+          <div class="mini-stats train-stats">
+            <a><b id="tr-good">—</b><span>👍 хороших</span></a>
+            <a><b id="tr-bad">—</b><span>👎 плохих</span></a>
+            <a><b id="tr-answers">—</b><span>всего ответов</span></a>
+          </div>
+          <div class="train-bar" aria-hidden="true"><i id="tr-bar"></i></div>
+          <p id="tr-note">Считаю…</p>
+        </div>
+        <div class="set-card">
+          <h2>Скачать</h2>
+          <p>Файл JSONL откроется в браузере телефона или компьютера. Ссылка работает 10 минут.</p>
+          <div class="set-row">
+            <button class="btn btn-primary" type="button" id="tr-export">Скачать хорошие ответы</button>
+            <button class="btn btn-secondary" type="button" id="tr-export-all">С плохими (для сравнения)</button>
+          </div>
+        </div>
+      </section>
 
       <section class="set-section" id="sec-profile" hidden>
         <form class="set-card" id="profile-form" novalidate>
@@ -450,7 +478,7 @@
           <details><summary>Почему ответ помечен «Демо»?</summary><p>Сервер модели временно недоступен. Диалоги и память сохраняются, а когда модель снова в сети, нажми «Ответить заново».</p></details>
           <details><summary>Что Viggo помнит?</summary><p>Последние сообщения текущего диалога и факты о тебе из раздела «Память». Автоматическое запоминание выключается во вкладке «Обучение».</p></details>
           <details><summary>Я вошёл на чужом устройстве. Что делать?</summary><p>Смени пароль во вкладке «Аккаунт»: все остальные устройства сразу выйдут.</p></details>
-          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
+          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Ответы, которые ты отметил 👍, без почт, телефонов и имён могут стать примерами для обучения модели Viggo; неоценённые диалоги для этого не используются. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
           <details id="doc-terms"><summary>Условия использования</summary><p>Viggo помогает учиться, но может ошибаться: проверяй важное. Не используй сервис для вреда другим и не пытайся обойти его защиту. Сервис бесплатный и предоставляется «как есть»; мы можем менять его и улучшать.</p></details>
         </div>
       </section>

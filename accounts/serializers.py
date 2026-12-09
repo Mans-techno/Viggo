@@ -7,8 +7,14 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined")
-        read_only_fields = ("id", "email", "date_joined")
+        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined", "is_owner")
+        read_only_fields = ("id", "email", "date_joined", "is_owner")
+
+    is_owner = serializers.SerializerMethodField()
+
+    def get_is_owner(self, user):
+        from django.conf import settings
+        return bool(user.is_staff or (user.email or "").lower() in settings.VIGGO_OWNER_EMAILS)
 
     def validate_name(self, v):
         v = v.strip()

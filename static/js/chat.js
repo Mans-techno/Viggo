@@ -66,7 +66,9 @@
     copy: 'M9 9h10v10H9zM5 15V5h10',
     check: 'M5 12l5 5 9-10',
     redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
-    trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+    trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+    up: 'M7 11v9H4v-9zM7 11l4-8c1.7 0 3 1.3 3 3v3h5.2a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7',
+    down: 'M17 13V4h3v9zM17 13l-4 8c-1.7 0-3-1.3-3-3v-3H4.8a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6 4h11'
   };
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -202,6 +204,27 @@
     var regen = iconBtn('Ответить заново', ICON.redo); regen.classList.add('regen');
     regen.addEventListener('click', function () { regenerate(m); });
     acts.appendChild(regen);
+    if (!msg.is_demo && msg.id && Viggo.post) {
+      var up = iconBtn('Хороший ответ', ICON.up), down = iconBtn('Плохой ответ', ICON.down);
+      up.classList.add('rate'); down.classList.add('rate');
+      var paintRate = function (v) {
+        up.setAttribute('aria-pressed', v === 1 ? 'true' : 'false');
+        down.setAttribute('aria-pressed', v === -1 ? 'true' : 'false');
+      };
+      var rate = function (v) {
+        var next = msg.rating === v ? 0 : v, prev = msg.rating || 0;
+        msg.rating = next; paintRate(next);
+        Viggo.post('/api/messages/' + msg.id + '/rate/', { value: next }).then(function (r) {
+          if (!r.ok) { msg.rating = prev; paintRate(prev); toast('Не получилось сохранить оценку', 'error'); return; }
+          if (next === 1) toast('Спасибо! Такие ответы помогают обучать Viggo', 'success');
+          else if (next === -1) toast('Спасибо! Нажми «Ответить заново», чтобы получить другой ответ', 'info');
+        });
+      };
+      paintRate(msg.rating || 0);
+      up.addEventListener('click', function () { rate(1); });
+      down.addEventListener('click', function () { rate(-1); });
+      acts.appendChild(up); acts.appendChild(down);
+    }
     if (msg.is_demo) acts.appendChild(el('span', 'demo-flag', 'Демо-ответ: модель сейчас недоступна'));
     body.appendChild(acts);
     m.appendChild(body);

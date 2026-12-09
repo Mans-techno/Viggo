@@ -42,7 +42,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ("id", "role", "content", "created_at", "is_demo", "attachments")
+        fields = ("id", "role", "content", "created_at", "is_demo", "rating", "attachments")
 
 
 class FactSerializer(serializers.ModelSerializer):
@@ -530,3 +530,67 @@ class AppVersionView(SecureAPIView):
         return Response({"version": rel.get("version", ""), "build": int(num.group(1)) if num else None,
                          "android": (rel.get("android") or {}).get("url"), "windows": (rel.get("windows") or {}).get("url"),
                          "page": request.build_absolute_uri("/download/")})
+
+
+class RateView(SecureAPIView):
+    """👍/👎 под ответом Viggo. Хорошие ответы потом идут в набор данных для обучения своей модели."""
+
+    def post(self, request, pk):
+        from django.utils import timezone
+        msg = get_object_or_404(Message, pk=pk, conversation__user=request.user, role="assistant", is_demo=False)
+        try:
+            value = int(request.data.get("value", 0))
+        except (TypeError, ValueError):
+            value = 99
+        if value not in (-1, 0, 1):
+            return Response({"error": "Оценка должна быть 1, -1 или 0"}, status=400)
+        msg.rating = value
+        msg.rated_at = timezone.now() if value else None
+        msg.save(update_fields=["rating", "rated_at"])
+        return Response({"id": msg.id, "rating": msg.rating})
+
+
+def is_owner(user):
+    return bool(user.is_authenticated and (user.is_staff or (user.email or "").lower() in settings.VIGGO_OWNER_EMAILS))
+
+
+class TrainingStatsView(SecureAPIView):
+    """Сколько оценённых ответов набралось. Только для владельца Viggo."""
+
+    def get(self, request):
+        if not is_owner(request.user):
+            return Response({"error": "Нет доступа"}, status=403)
+        from . import dataset
+        return Response(dataset.stats())
+
+
+class TrainingLinkView(SecureAPIView):
+    """Одноразовая ссылка на 10 минут: файл скачивается в обычном браузере, а не внутри приложения."""
+
+    def post(self, request):
+        if not is_owner(request.user):
+            return Response({"error": "Нет доступа"}, status=403)
+        from . import dataset
+        token = dataset.sign(request.user.id)
+        return Response({"url": request.build_absolute_uri("/api/training/export/?t=" + token)})
+
+
+class TrainingExportView(SecureAPIView):
+    """Скачать набор данных в формате JSONL (сообщения как у OpenAI/Unsloth). Вход — по подписанной ссылке."""
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request):
+        from django.http import HttpResponse
+        from accounts.models import User
+        from . import dataset
+        uid = dataset.unsign(request.GET.get("t", ""))
+        user = User.objects.filter(pk=uid).first() if uid else None
+        if not user or not is_owner(user):
+            return HttpResponse("Ссылка устарела. Получи новую в приложении: Настройки → Данные для обучения.", status=403,
+                                content_type="text/plain; charset=utf-8")
+        body = dataset.export_jsonl(include_bad=request.GET.get("bad") == "1")
+        resp = HttpResponse(body, content_type="application/x-ndjson; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="viggo-dataset.jsonl"'
+        resp["Cache-Control"] = "no-store"
+        return resp

@@ -849,3 +849,57 @@ def test_app_version_endpoint(monkeypatch):
     monkeypatch.setattr(pv, "latest_release", lambda: {"version": "app-v12", "android": {"url": "https://x/a.apk"}})
     d = Client().get("/api/app/version/").json()
     assert d["build"] == 12 and d["android"] == "https://x/a.apk"
+
+
+# ---------- Оценки ответов и набор для обучения ----------
+def make_dialog(user_email="amir@example.com"):
+    from accounts.models import User
+    from learning.models import Conversation, Message
+    u = User.objects.get(email=user_email)
+    conv = Conversation.objects.create(user=u, title="SQL")
+    Message.objects.create(conversation=conv, role="user", content="Привет, я Амир, почта amir@example.com, тел +992 93 123 45 67")
+    Message.objects.create(conversation=conv, role="assistant", content="Привет, Амир! Чем помочь?")
+    Message.objects.create(conversation=conv, role="user", content="Что делает GROUP BY? Пиши @Mansch1k")
+    a = Message.objects.create(conversation=conv, role="assistant", content="GROUP BY собирает строки в группы, Амир.")
+    return conv, a
+
+
+def test_rate_answer_owner_only():
+    c = client(); register(c)
+    conv, a = make_dialog()
+    r = post(c, f"/api/messages/{a.id}/rate/", {"value": 1})
+    assert r.status_code == 200 and r.json()["rating"] == 1
+    assert c.get(f"/api/conversations/{conv.id}/messages/").json()["messages"][-1]["rating"] == 1
+    assert post(c, f"/api/messages/{a.id}/rate/", {"value": 5}).status_code == 400
+    other = client(); register(other, "o@example.com", "Ола")
+    assert post(other, f"/api/messages/{a.id}/rate/", {"value": -1}).status_code == 404
+    user_msg = conv.messages.filter(role="user").first()
+    assert post(c, f"/api/messages/{user_msg.id}/rate/", {"value": 1}).status_code == 404
+
+
+def test_training_export_is_anonymized_and_owner_only(settings):
+    settings.VIGGO_OWNER_EMAILS = {"boss@example.com"}
+    c = client(); register(c)
+    conv, a = make_dialog()
+    post(c, f"/api/messages/{a.id}/rate/", {"value": 1})
+    assert c.get("/api/auth/me/").json()["user"]["is_owner"] is False
+    assert post(c, "/api/training/link/").status_code == 403
+    assert c.get("/api/training/stats/").status_code == 403
+
+    boss = client(); register(boss, "boss@example.com", "Босс")
+    assert boss.get("/api/auth/me/").json()["user"]["is_owner"] is True
+    st = boss.get("/api/training/stats/").json()
+    assert st["good"] == 1 and st["ready"] is False
+    url = post(boss, "/api/training/link/").json()["url"]
+    path = url.split("testserver", 1)[1]
+    r = Client().get(path)  # открывается в браузере без входа
+    assert r.status_code == 200 and "attachment" in r["Content-Disposition"]
+    rows = [json.loads(x) for x in r.content.decode().splitlines()]
+    assert len(rows) == 1
+    msgs = rows[0]["messages"]
+    assert [m["role"] for m in msgs] == ["system", "user", "assistant", "user", "assistant"]
+    text = json.dumps(msgs, ensure_ascii=False)
+    assert "amir@example.com" not in text and "Амир" not in text and "123 45 67" not in text and "@Mansch1k" not in text
+    assert "[имя]" in text and "[email]" in text and "[телефон]" in text and "[ник]" in text
+    assert "GROUP BY" in msgs[-1]["content"]
+    assert Client().get("/api/training/export/?t=bad").status_code == 403

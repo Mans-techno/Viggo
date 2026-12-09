@@ -104,6 +104,8 @@
 .msg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: var(--space-2); margin-left: -8px; }
 .msg-actions .icon-btn { width: 36px; height: 36px; flex-basis: 36px; }
 .msg-actions .icon-btn svg { width: 17px; height: 17px; }
+.msg-actions .rate[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.msg-actions .rate[aria-pressed="true"] svg { fill: currentColor; fill-opacity: .18; }
 .demo-flag { margin-left: var(--space-2); padding: 3px 10px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-faint); font-size: var(--text-xs); }
 .note { align-self: center; display: inline-flex; align-items: center; gap: var(--space-2); padding: 6px 12px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: var(--text-xs); font-weight: 700; }
 .typing { display: inline-flex; gap: 5px; padding: var(--space-3) 0; }
