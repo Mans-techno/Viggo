@@ -220,3 +220,4 @@ body { -webkit-user-select: none; user-select: none; }
 .train-bar { height: 8px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
 .train-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
 .train-stats a { cursor: default; }
+.help-contact { justify-self: start; margin-top: var(--space-4); }

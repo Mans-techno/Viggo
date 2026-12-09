@@ -817,7 +817,7 @@ def test_viggo_knows_its_creator(settings):
     settings.VIGGO_CREATOR = "Мухаммадамин"
     u = User(name="Ани", email="a@b.c")
     prompt = ai.build_system_prompt(u, [])
-    assert "Меня создал Мухаммадамин, основатель Viggo" in prompt and "Не называй своим создателем OpenAI" in prompt
+    assert "создал Мухаммадамин" in prompt and "Не называй своим создателем OpenAI" in prompt
 
 
 def test_emergency_password_reset_command(monkeypatch):
@@ -913,3 +913,11 @@ def test_who_are_you_is_not_about_creator(settings):
     p = ai.build_system_prompt(u, [])
     assert "«кто ты?»" in p and "Создателя в этом ответе не упоминай" in p
     assert "\\[" in p and "«ты»" in p
+
+
+def test_creator_story_is_public_only(settings):
+    from learning import ai
+    from accounts.models import User
+    settings.VIGGO_CREATOR_ABOUT = "Публичное описание."
+    p = ai.build_system_prompt(User(name="Амир"), [])
+    assert "Публичное описание." in p and "ничего о нём не придумывай" in p

@@ -21,12 +21,19 @@
     while ((m = re.exec(text))) {
       if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
       var t = m[0], node;
-      if (m[1]) node = el('code', 'md-code', t.slice(1, -1));
+      if (m[1]) {
+        // `\frac{a}{b}` в обратных кавычках — это формула, а не код
+        var code = t.slice(1, -1);
+        if (/\\(frac|sqrt|text|cdot|times|sum|int|pi|alpha|beta|Delta|le|ge|neq|pm|infty)\b|\^\{|_\{/.test(code) && !/[;(){}]\s*$|=>|\bdef\b|\breturn\b/.test(code.replace(/\{[^}]*\}/g, ''))) {
+          node = el('span', 'md-math'); node.dataset.math = code; node.textContent = code;
+        } else node = el('code', 'md-code', code);
+      }
       else if (m[2]) {
         // $5 и $10 в обычном тексте — не формула: формула не начинается и не кончается пробелом
         var inner = t.slice(1, -1);
-        if (/^\s|\s$/.test(inner) || /^\d/.test(inner) && /\d$/.test(inner) && !/[\\^_=+]/.test(inner)) { node = document.createTextNode(t); }
-        else { node = el('span', 'md-math'); node.dataset.math = inner; node.textContent = inner; }
+        var mathy = /\\[a-zA-Z]+|[\^_=]/.test(inner);
+        if ((/^\s|\s$/.test(inner) && !mathy) || /^\d/.test(inner) && /\d$/.test(inner) && !/[\\^_=+]/.test(inner)) { node = document.createTextNode(t); }
+        else { node = el('span', 'md-math'); node.dataset.math = inner.trim(); node.textContent = inner.trim(); }
       }
       else if (m[3] || m[4]) { node = el('strong'); inline(node, t.slice(2, -2)); }
       else if (m[5] || m[6]) { node = el('em'); inline(node, t.slice(1, -1)); }
@@ -77,7 +84,11 @@
         return nl + ind + '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$';
       })
       .replace(/\\\[([\s\S]+?)\\\]/g, function (_, body) { return '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$'; })
-      .replace(/\\\(([^\n]+?)\\\)/g, function (_, body) { return '$' + body.trim() + '$'; });
+      .replace(/\\\(([^\n]+?)\\\)/g, function (_, body) { return '$' + body.trim() + '$'; })
+      // Многострочный $$ … $$ (часто внутри пункта списка) — в одну строку с тем же отступом
+      .replace(/(^|\n)([ \t]*)\$\$[ \t]*\n([\s\S]+?)\n[ \t]*\$\$/g, function (_, nl, ind, body) {
+        return nl + ind + '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$';
+      });
   }
 
   function render(target, text) {

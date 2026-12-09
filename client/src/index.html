@@ -133,7 +133,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
         Настройки
       </button>
-      <button class="side-link" type="button" data-go="settings/about">
+      <button class="side-link" type="button" data-go="help">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>
         Помощь
       </button>
@@ -236,6 +236,29 @@
 </div>
 
 <!-- ================= Настройки ================= -->
+<div class="screen settings" id="screen-help" hidden>
+  <header class="settings-top">
+    <button class="icon-btn" type="button" data-go="chat" aria-label="Назад">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>Помощь</h1>
+  </header>
+  <div class="settings-body">
+    <div class="settings-inner">
+      <div class="faq-list">
+          <details><summary>Каким предметам учит Viggo?</summary><p>Лучше всего — программированию и базам данных (Python, SQL). С математикой, английским и другими предметами помогает на базовом уровне, список растёт с каждой версией модели.</p></details>
+          <details><summary>Как задать вопрос, чтобы ответ был лучше?</summary><p>Пиши, что именно непонятно и что ты уже пробовал. Если решаешь задачу сам, попроси подсказку вместо готового ответа.</p></details>
+          <details><summary>Почему ответ помечен «Демо»?</summary><p>Сервер модели временно недоступен. Диалоги и память сохраняются, а когда модель снова в сети, нажми «Ответить заново».</p></details>
+          <details><summary>Что Viggo помнит?</summary><p>Последние сообщения текущего диалога и факты о тебе из раздела «Память». Автоматическое запоминание выключается во вкладке «Обучение».</p></details>
+          <details><summary>Я вошёл на чужом устройстве. Что делать?</summary><p>Смени пароль во вкладке «Аккаунт»: все остальные устройства сразу выйдут.</p></details>
+          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Ответы, которые ты отметил 👍, без почт, телефонов и имён могут стать примерами для обучения модели Viggo; неоценённые диалоги для этого не используются. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
+          <details id="doc-terms"><summary>Условия использования</summary><p>Viggo помогает учиться, но может ошибаться: проверяй важное. Не используй сервис для вреда другим и не пытайся обойти его защиту. Сервис бесплатный и предоставляется «как есть»; мы можем менять его и улучшать.</p></details>
+        </div>
+      <a class="btn btn-secondary help-contact" href="https://t.me/Mansch1k" rel="noopener">Написать в Telegram</a>
+    </div>
+  </div>
+</div>
+
 <div class="screen settings" id="screen-settings" hidden>
   <header class="settings-top">
     <button class="icon-btn" type="button" id="settings-back" aria-label="Назад">
@@ -286,7 +309,7 @@
           </a>
         </div>
         <div class="menu-group">
-          <a class="menu-row" href="#settings/about">
+          <a class="menu-row" href="#help">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>
             <span class="menu-text"><b>Помощь</b><span>Частые вопросы, конфиденциальность</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
@@ -471,17 +494,6 @@
         </div>
       </section>
 
-      <section class="set-section" id="sec-about" hidden>
-        <div class="faq-list">
-          <details><summary>Каким предметам учит Viggo?</summary><p>Лучше всего — программированию и базам данных (Python, SQL). С математикой, английским и другими предметами помогает на базовом уровне, список растёт с каждой версией модели.</p></details>
-          <details><summary>Как задать вопрос, чтобы ответ был лучше?</summary><p>Пиши, что именно непонятно и что ты уже пробовал. Если решаешь задачу сам, попроси подсказку вместо готового ответа.</p></details>
-          <details><summary>Почему ответ помечен «Демо»?</summary><p>Сервер модели временно недоступен. Диалоги и память сохраняются, а когда модель снова в сети, нажми «Ответить заново».</p></details>
-          <details><summary>Что Viggo помнит?</summary><p>Последние сообщения текущего диалога и факты о тебе из раздела «Память». Автоматическое запоминание выключается во вкладке «Обучение».</p></details>
-          <details><summary>Я вошёл на чужом устройстве. Что делать?</summary><p>Смени пароль во вкладке «Аккаунт»: все остальные устройства сразу выйдут.</p></details>
-          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Ответы, которые ты отметил 👍, без почт, телефонов и имён могут стать примерами для обучения модели Viggo; неоценённые диалоги для этого не используются. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
-          <details id="doc-terms"><summary>Условия использования</summary><p>Viggo помогает учиться, но может ошибаться: проверяй важное. Не используй сервис для вреда другим и не пытайся обойти его защиту. Сервис бесплатный и предоставляется «как есть»; мы можем менять его и улучшать.</p></details>
-        </div>
-      </section>
     </div>
   </div>
 </div>

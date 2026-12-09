@@ -25,7 +25,7 @@
   }
 
   function show(name) {
-    ['auth', 'chat', 'settings', 'progress'].forEach(function (s) { $('screen-' + s).hidden = s !== name; });
+    ['auth', 'chat', 'settings', 'progress', 'help'].forEach(function (s) { $('screen-' + s).hidden = s !== name; });
     $('boot').hidden = true;
     document.body.classList.toggle('chat-page', name !== 'auth');
   }
@@ -45,6 +45,7 @@
       return;
     }
     if (h === 'progress') { show('progress'); window.ViggoProgress.load(); return; }
+    if (h === 'help' || h === 'settings/about') { show('help'); document.querySelector('#screen-help .settings-body').scrollTop = 0; return; }
     show('chat');
     if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
   }
@@ -218,7 +219,7 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', about: 'Помощь', app: 'О приложении', train: 'Данные для обучения' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', train: 'Данные для обучения' };
   var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
