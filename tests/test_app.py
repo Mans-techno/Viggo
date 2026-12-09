@@ -921,3 +921,28 @@ def test_creator_story_is_public_only(settings):
     settings.VIGGO_CREATOR_ABOUT = "Публичное описание."
     p = ai.build_system_prompt(User(name="Амир"), [])
     assert "Публичное описание." in p and "ничего о нём не придумывай" in p
+
+
+def test_rated_examples_survive_chat_deletion(settings):
+    settings.VIGGO_OWNER_EMAILS = {"amir@example.com"}
+    c = client(); register(c)
+    conv, a = make_dialog()
+    post(c, f"/api/messages/{a.id}/rate/", {"value": 1})
+    post(c, f"/api/conversations/{conv.id}/", method="delete")
+    from learning.models import Conversation
+    assert not Conversation.objects.filter(pk=conv.id).exists()
+    st = c.get("/api/training/stats/").json()
+    assert st["good"] == 1
+    url = post(c, "/api/training/link/").json()["url"].split("testserver", 1)[1]
+    rows = Client().get(url).content.decode().splitlines()
+    assert len(rows) == 1 and "GROUP BY" in rows[0] and "Амир" not in rows[0]
+
+
+def test_unrating_removes_example():
+    c = client(); register(c)
+    conv, a = make_dialog()
+    post(c, f"/api/messages/{a.id}/rate/", {"value": 1})
+    from learning.models import TrainingExample
+    assert TrainingExample.objects.count() == 1
+    post(c, f"/api/messages/{a.id}/rate/", {"value": 0})
+    assert TrainingExample.objects.count() == 0

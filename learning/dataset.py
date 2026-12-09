@@ -11,7 +11,7 @@ import re
 from django.conf import settings
 from django.core import signing
 
-from .models import Message
+from .models import Message, TrainingExample
 
 CONTEXT_TURNS = 3  # сколько прошлых пар «вопрос — ответ» брать для контекста
 SALT = "viggo.training.export"
@@ -69,29 +69,45 @@ def _example(msg):
         {"role": "assistant", "content": clean(msg.content, names)}]
 
 
-def rated(include_bad=False):
-    qs = Message.objects.filter(role="assistant", is_demo=False).select_related("conversation__user")
-    qs = qs.exclude(rating=0) if include_bad else qs.filter(rating=1)
-    return qs.order_by("rated_at", "id")
+def snapshot(msg):
+    """Сохранить или убрать обезличенную копию после оценки ответа."""
+    if msg.rating == 0:
+        TrainingExample.objects.filter(message_id=msg.id).delete()
+        return None
+    ex = _example(msg)
+    if not ex:
+        TrainingExample.objects.filter(message_id=msg.id).delete()
+        return None
+    obj, _ = TrainingExample.objects.update_or_create(
+        message_id=msg.id, defaults={"rating": msg.rating, "messages": ex, "model": msg.model or ""})
+    return obj
+
+
+def sync():
+    """Оценки, поставленные до появления копий: дописываем недостающие."""
+    have = set(TrainingExample.objects.values_list("message_id", flat=True))
+    qs = Message.objects.filter(role="assistant", is_demo=False).exclude(rating=0).exclude(pk__in=have)
+    for msg in qs.select_related("conversation__user"):
+        snapshot(msg)
 
 
 def export_jsonl(include_bad=False):
+    sync()
+    qs = TrainingExample.objects.all() if include_bad else TrainingExample.objects.filter(rating=1)
     lines = []
-    for msg in rated(include_bad):
-        ex = _example(msg)
-        if not ex:
-            continue
-        row = {"messages": ex}
+    for ex in qs:
+        row = {"messages": ex.messages}
         if include_bad:
-            row["rating"] = msg.rating
+            row["rating"] = ex.rating
         lines.append(json.dumps(row, ensure_ascii=False))
     return "\n".join(lines) + ("\n" if lines else "")
 
 
 def stats():
-    base = Message.objects.filter(role="assistant", is_demo=False)
-    good = base.filter(rating=1).count()
-    return {"good": good, "bad": base.filter(rating=-1).count(), "answers": base.count(),
+    sync()
+    good = TrainingExample.objects.filter(rating=1).count()
+    return {"good": good, "bad": TrainingExample.objects.filter(rating=-1).count(),
+            "answers": Message.objects.filter(role="assistant", is_demo=False).count(),
             "goal": 500, "ready": good >= 500}
 
 

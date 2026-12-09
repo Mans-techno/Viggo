@@ -92,3 +92,20 @@ class Attachment(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class TrainingExample(models.Model):
+    """Обезличенная копия оценённого ответа для обучения своей модели.
+
+    Живёт отдельно от диалога: если ученик удалит чат или аккаунт, пример не пропадает.
+    Снять оценку — значит удалить и пример.
+    """
+    message_id = models.IntegerField(unique=True)  # не ForeignKey: сообщение может быть удалено
+    rating = models.SmallIntegerField()  # 1 или -1
+    messages = models.JSONField()  # [{"role": ..., "content": ...}] уже без личных данных
+    model = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]

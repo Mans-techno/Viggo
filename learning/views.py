@@ -547,6 +547,8 @@ class RateView(SecureAPIView):
         msg.rating = value
         msg.rated_at = timezone.now() if value else None
         msg.save(update_fields=["rating", "rated_at"])
+        from . import dataset
+        dataset.snapshot(msg)  # копия для обучения переживёт удаление диалога
         return Response({"id": msg.id, "rating": msg.rating})
 
 
