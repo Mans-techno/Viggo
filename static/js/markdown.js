@@ -13,7 +13,7 @@
   }
 
   // ---------- Строчные элементы ----------
-  var INLINE = /(`[^`\n]+`)|(\$[^$\n]+?\$)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))/g;
+  var INLINE = /(`[^`\n]+`)|(\$[^$\n]+?\$)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))|(\$\$[^\n]+?\$\$)/g;
   function inline(parent, text) {
     // Своё выражение на каждый вызов: inline() вызывает себя для **жирного** и *курсива*,
     // а общий /g-regex сбрасывал позицию внешнего цикла — страница зависала навсегда.
@@ -30,6 +30,9 @@
       }
       else if (m[3] || m[4]) { node = el('strong'); inline(node, t.slice(2, -2)); }
       else if (m[5] || m[6]) { node = el('em'); inline(node, t.slice(1, -1)); }
+      else if (m[9]) {
+        node = el('span', 'md-math md-math-block'); node.dataset.math = t.slice(2, -2); node.dataset.display = '1'; node.textContent = node.dataset.math;
+      }
       else if (m[7]) {
         node = el('a'); node.href = m[8]; node.target = '_blank'; node.rel = 'noopener noreferrer';
         node.textContent = t.slice(1, t.indexOf(']('));
@@ -63,9 +66,23 @@
     return wrap;
   }
 
+  // Модели иногда пишут формулы как \[ … \] и \( … \): приводим к $$…$$ и $…$, иначе видно сырой LaTeX.
+  // Блок сворачиваем в одну строку и оставляем отступ — так формула внутри пункта списка остаётся в нём.
+  function mathDelims(all) {
+    return all.split(/(```[\s\S]*?(?:```|$))/).map(function (s, k) { return k % 2 ? s : fixMath(s); }).join('');
+  }
+  function fixMath(s) {
+    return s
+      .replace(/(^|\n)([ \t]*)\\\[([\s\S]+?)\\\]/g, function (_, nl, ind, body) {
+        return nl + ind + '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$';
+      })
+      .replace(/\\\[([\s\S]+?)\\\]/g, function (_, body) { return '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$'; })
+      .replace(/\\\(([^\n]+?)\\\)/g, function (_, body) { return '$' + body.trim() + '$'; });
+  }
+
   function render(target, text) {
     target.textContent = '';  // повторный вызов (печать по мере ответа) перерисовывает, а не дописывает
-    var src = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var src = mathDelims(String(text || '').replace(/\r\n?/g, '\n')).split('\n');
     var i = 0, para = [];
     function flush() { if (para.length) { var p = el('p'); lines(p, para); target.appendChild(p); para = []; } }
 

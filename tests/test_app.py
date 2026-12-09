@@ -560,7 +560,8 @@ def test_stream_without_model_gives_demo():
 
 def test_reasoning_effort_depends_on_question():
     from learning import ai
-    assert ai.reasoning_effort([{"role": "user", "content": "Что такое SQL?"}]) == "low"
+    assert ai.reasoning_effort([{"role": "user", "content": "Привет!"}]) == "low"
+    assert ai.reasoning_effort([{"role": "user", "content": "Что такое SQL?"}]) == "medium"
     assert ai.reasoning_effort([{"role": "user", "content": "Реши уравнение x^2-5x+6=0"}]) == "medium"
     assert ai.reasoning_effort([{"role": "user", "content": "Почему не работает мой код?\n```py\nx=1\n```"}]) == "medium"
     p = ai.build_payload("llama-3.3-70b-versatile", [], [{"role": "user", "content": "hi"}])
@@ -903,3 +904,12 @@ def test_training_export_is_anonymized_and_owner_only(settings):
     assert "[имя]" in text and "[email]" in text and "[телефон]" in text and "[ник]" in text
     assert "GROUP BY" in msgs[-1]["content"]
     assert Client().get("/api/training/export/?t=bad").status_code == 403
+
+
+def test_who_are_you_is_not_about_creator(settings):
+    from learning import ai
+    from accounts.models import User
+    u = User(name="Амир")
+    p = ai.build_system_prompt(u, [])
+    assert "«кто ты?»" in p and "Создателя в этом ответе не упоминай" in p
+    assert "\\[" in p and "«ты»" in p

@@ -89,6 +89,7 @@
 .md-table th, .md-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .md-table th { background: var(--surface-2); font-weight: 600; }
 .md-table tr:last-child td { border-bottom: 0; }
+span.md-math-block { display: block; }
 .md-math-block { overflow-x: auto; padding: var(--space-2) 0; text-align: center; }
 :root[data-theme="light"] .md-pre { background: #18181B; }
 

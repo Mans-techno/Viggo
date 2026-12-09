@@ -31,9 +31,13 @@
   }
 
   /* ---------- Маршруты ---------- */
+  var lastHash = '';
   function route() {
     if (!Viggo.hasSession()) { show('auth'); return; }
     var h = location.hash.replace(/^#\/?/, '');
+    var prev = lastHash; lastHash = h;
+    // Раздел открыт из списка настроек — «Назад» ведёт в список; открыт из меню чата (например, «Помощь») — сразу в чат
+    if (h.indexOf('settings/') === 0 && prev.indexOf('settings/') !== 0) sectionFromMenu = prev === 'settings';
     if (h.indexOf('settings') === 0) {
       show('settings');
       openSection(h.split('/')[1] || '');
@@ -215,7 +219,7 @@
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
   var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', about: 'Помощь', app: 'О приложении', train: 'Данные для обучения' };
-  var currentSection = '';
+  var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
     $('settings-menu').hidden = !!currentSection;
@@ -230,7 +234,7 @@
   }
   $('settings-back').addEventListener('click', function () {
     // Из раздела — в список разделов, из списка — в чат
-    if (currentSection) location.replace('#settings');
+    if (currentSection && sectionFromMenu) location.replace('#settings');
     else location.replace('#');
   });
 
