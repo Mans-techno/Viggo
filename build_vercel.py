@@ -17,3 +17,7 @@ else:
 if os.environ.get("VIGGO_RESET_EMAIL") and os.environ.get("VIGGO_RESET_PASSWORD") and (
         os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")):
     subprocess.run([sys.executable, "manage.py", "viggo_reset_password"], check=True)
+
+# Сводка для владельца в журнале сборки (без личных данных — только числа)
+if os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"):
+    subprocess.run([sys.executable, "manage.py", "viggo_stats"], check=False)
