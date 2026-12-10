@@ -248,6 +248,10 @@ EMAIL_READY = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 
+# Лимиты на ученика (токены модели): за последние 24 часа и за 7 дней. 0 — без лимита. Владелец без лимитов.
+LIMIT_DAY_TOKENS = int(os.environ.get("LIMIT_DAY_TOKENS", "100000"))
+LIMIT_WEEK_TOKENS = int(os.environ.get("LIMIT_WEEK_TOKENS", "400000"))
+
 # Владелец Viggo: видит раздел «Данные для обучения». По умолчанию — почта, с которой уходят письма.
 VIGGO_OWNER_EMAILS = {e.strip().lower() for e in os.environ.get("VIGGO_OWNER_EMAILS", EMAIL_HOST_USER or "").split(",") if e.strip()}
 

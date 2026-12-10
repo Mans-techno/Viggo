@@ -492,6 +492,9 @@ async def astream_model(system_prompt, history, result, images=None):
                         if data == "[DONE]":
                             break
                         chunk = json.loads(data)
+                        usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
+                        if usage and usage.get("total_tokens"):
+                            result["usage"] = usage["total_tokens"]  # сколько токенов ушло — для лимитов
                         choices = chunk.get("choices") or []
                         delta = (choices[0].get("delta") or {}).get("content") if choices else None
                         if delta:

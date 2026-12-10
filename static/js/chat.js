@@ -136,6 +136,18 @@
     var name = userName.split(' ')[0];
     w.appendChild(el('h1', null, name ? 'Привет, ' + name + '!' : 'Привет!'));
     w.appendChild(el('p', null, 'Спроси о любой теме — объясню по шагам, с примерами и кодом.'));
+    // Что ещё умеет Viggo: подсказки сразу делают действие
+    var can = el('div', 'can');
+    [['Фото задачи', 'attach', 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
+     ['Голосовое', 'mic', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
+     ['PDF и Word', 'attach', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6']].forEach(function (c) {
+      var b = el('button', 'can-item'); b.type = 'button';
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + c[2] + '"/></svg>';
+      b.appendChild(el('span', null, c[0]));
+      b.addEventListener('click', function () { var t = $(c[1]); if (t) t.click(); });
+      can.appendChild(b);
+    });
+    w.appendChild(can);
     thread.appendChild(w);
   }
 
@@ -339,7 +351,8 @@
   // Фото уменьшаем на телефоне: до 1600 px и JPEG — быстрее отправка и меньше трафика
   function shrinkImage(file) {
     return new Promise(function (resolve) {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) { resolve(file); return; }
+      // Пробуем сжать любое фото: у снимков с камеры Android тип файла часто пустой
+      if (!window.createImageBitmap) { resolve(file); return; }
       createImageBitmap(file).then(function (bmp) {
         var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
         var c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
@@ -352,7 +365,7 @@
   function addFiles(list) {
     Array.prototype.slice.call(list).forEach(function (file) {
       if (pending.length >= MAX_FILES) { toast('Можно прикрепить до ' + MAX_FILES + ' файлов', 'info'); return; }
-      var isImg = /^image\//.test(file.type);
+      var isImg = /^image\//.test(file.type) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name || '') || (!file.type && !/\.[a-z0-9]{1,5}$/i.test(file.name || ''));
       var a = { kind: isImg ? 'image' : 'file', name: file.name || (isImg ? 'photo.jpg' : 'file'), size: file.size, state: 'uploading' };
       if (isImg) a.localUrl = URL.createObjectURL(file);
       pending.push(a); renderPending();
@@ -470,12 +483,13 @@
     return call.then(function (r) {
       if (live) live.stop();
       var spot = live ? live.node : typing;
-      if (!r.ok) { spot.remove(); throw new Error(r.data.error || 'Не удалось получить ответ'); }
+      if (!r.ok) { spot.remove(); var err = new Error(r.data.error || 'Не удалось получить ответ'); err.data = r.data; throw err; }
       spot.replaceWith(aiNode(r.data.assistant_message, !live));
       learnedNote(r.data.learned);
       if (r.data.conversation) { upsertConv(r.data.conversation); setTitle(r.data.conversation.title); setUrl(activeId); }
       markLast();
       toBottom(true);
+      if (window.ViggoLimits) window.ViggoLimits.load();
       return r;
     });
   }
@@ -487,6 +501,14 @@
       if (attIds && attIds.length) body.attachments = attIds;
       return ask('/api/conversations/' + id + '/messages/', body);
     }).catch(function (e) {
+      if (e.data && e.data.code === 'limit' && window.ViggoLimits) {
+        // Лимит закончился: вопрос не сохранился — убираем его из ленты и возвращаем в поле ввода
+        var mine = thread.querySelectorAll('.msg.user'); if (mine.length) mine[mine.length - 1].remove();
+        thread.appendChild(window.ViggoLimits.card(e.data));
+        if (!input.value) { input.value = text; input.dispatchEvent(new Event('input')); }
+        toBottom(true);
+        return;
+      }
       // Повтор с тем же client_id: сервер не создаст второе сообщение
       thread.appendChild(errorNode(e.message, function () { deliver(text, clientId, attIds); }));
       toBottom(true);
@@ -499,6 +521,7 @@
     var placeholder = el('div'); node.replaceWith(placeholder);
     ask('/api/conversations/' + activeId + '/regenerate/', {}, placeholder).catch(function (e) {
       thread.appendChild(node); markLast();
+      if (e.data && e.data.code === 'limit' && window.ViggoLimits) { thread.appendChild(window.ViggoLimits.card(e.data)); toBottom(true); return; }
       toast(e.message || 'Не получилось ответить заново', 'error');
     }).then(function () { setSending(false); });
   }

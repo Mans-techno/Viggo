@@ -1067,3 +1067,60 @@ def test_photo_survives_reasoning_param_error(settings, monkeypatch):
     done = next(e for e in read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"attachments": [att["id"]]})) if e["type"] == "done")
     assert done["assistant_message"]["content"] == "Красный квадрат"
     assert isinstance(calls[-1]["messages"][-1]["content"], list) and "reasoning_effort" not in calls[-1]
+
+
+# ---------- Лимиты на 24 часа и неделю ----------
+def test_limits_block_and_recover(settings, monkeypatch):
+    from datetime import timedelta
+    from django.utils import timezone
+    from accounts.models import User
+    from learning.models import Usage
+    settings.LIMIT_DAY_TOKENS, settings.LIMIT_WEEK_TOKENS = 1000, 3000
+    settings.VIGGO_OWNER_EMAILS = set()
+    c = client(); register(c)
+    u = User.objects.get(email="amir@example.com")
+    st = c.get("/api/usage/").json()
+    assert st["day"]["percent"] == 0 and st["unlimited"] is False
+    Usage.objects.create(user=u, tokens=600)
+    old = Usage.objects.create(user=u, tokens=500)
+    Usage.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(hours=20))
+    st = c.get("/api/usage/").json()
+    assert st["day"]["percent"] == 100 and st["day"]["reached"] is True
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    r = post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Что такое SQL?"})
+    assert r.status_code == 429 and r.json()["code"] == "limit" and r.json()["window"] == "day"
+    assert conv_messages(c, conv["id"]) == 0  # вопрос не сохранился
+    # освободится, когда старая запись выйдет из окна: через ~4 часа
+    reset = timezone.datetime.fromisoformat(r.json()["reset_at"])
+    assert timedelta(hours=3) < reset - timezone.now() < timedelta(hours=5)
+    # прошло больше суток — снова можно
+    Usage.objects.update(created_at=timezone.now() - timedelta(hours=25))
+    assert c.get("/api/usage/").json()["day"]["reached"] is False
+    assert c.get("/api/usage/").json()["week"]["percent"] == 37
+
+
+def test_answers_spend_limit(settings, monkeypatch):
+    settings.MODEL_API_URL = ""
+    settings.VIGGO_OWNER_EMAILS = set()
+    c = client(); register(c)
+    from learning import ai
+    monkeypatch.setattr(ai, "ask_model", lambda *a, **k: ("SQL — язык запросов.", "m"))
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Что такое SQL?"}).status_code == 201
+    assert c.get("/api/usage/").json()["day"]["used"] > 0
+
+
+def test_owner_has_no_limits(settings):
+    from learning.models import Usage
+    from accounts.models import User
+    settings.LIMIT_DAY_TOKENS = 10
+    settings.VIGGO_OWNER_EMAILS = {"amir@example.com"}
+    c = client(); register(c)
+    Usage.objects.create(user=User.objects.get(email="amir@example.com"), tokens=500)
+    assert c.get("/api/usage/").json()["unlimited"] is True
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Привет"}).status_code == 201
+
+
+def conv_messages(c, cid):
+    return len(c.get(f"/api/conversations/{cid}/messages/").json()["messages"])

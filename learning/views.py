@@ -15,7 +15,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, subjects
+from . import ai, limits, subjects
 from .models import Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -124,6 +124,10 @@ class MessagesView(SecureAPIView):
                     return Response(reply_payload(conv, prev, answer, []), status=status.HTTP_200_OK)
                 return Response(reply_payload(conv, prev, answer_for(conv, user), []), status=status.HTTP_201_CREATED)
 
+        stop = limits.blocked(user)
+        if stop:  # лимит закончился — вопрос не сохраняем, ученик отправит его позже
+            return Response(stop, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         att_ids = s.validated_data.get("attachments") or []
         files = list(Attachment.objects.filter(id__in=att_ids, user=user, message__isnull=True))
         if len(files) != len(set(att_ids)):
@@ -204,6 +208,8 @@ def stream_answer(conv, user, user_msg, learned):
         msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
                                      is_demo=demo, model=result.get("model", ""))
         conv.save(update_fields=["title", "subject", "updated_at"])
+        if not demo:
+            limits.record(user, result.get("usage") or limits.estimate(system, *[m["content"] if isinstance(m["content"], str) else "" for m in history], reply))
         return reply_payload(conv, user_msg, msg, learned)
 
     async def events():
@@ -244,6 +250,8 @@ def answer_for(conv, user):
         reply = ai.demo_reply(user, facts)
     msg = Message.objects.create(conversation=conv, role="assistant", content=reply, is_demo=demo, model=model_id)
     conv.save(update_fields=["title", "subject", "updated_at"])
+    if not demo:
+        limits.record(user, limits.estimate(*[m["content"] if isinstance(m["content"], str) else "" for m in history], reply) + 1500)
     return msg
 
 
@@ -266,6 +274,9 @@ class RegenerateView(SecureAPIView):
 
     def post(self, request, pk):
         conv = own_conversation(request, pk)
+        stop = limits.blocked(request.user)
+        if stop:
+            return Response(stop, status=status.HTTP_429_TOO_MANY_REQUESTS)
         last = conv.messages.order_by("-created_at", "-id").first()
         if last is None:
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
@@ -461,8 +472,13 @@ class UploadView(SecureAPIView):
         name = filetools.safe_name(f.name)
         mime = (f.content_type or "application/octet-stream")[:100]
         try:
-            kind = filetools.kind_of(name, mime)
             raw = f.read()
+            if looks_like_image(raw[:16]) and not (mime.startswith("image/") or name.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))):
+                ext = ".jpg" if raw[:3] == b"\xff\xd8\xff" else ".png" if raw[:4] == b"\x89PNG" else ".gif" if raw[:4] == b"GIF8" else ".webp"
+                mime, name = {".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}[ext], (name or "photo") + ext
+            if name.lower().endswith((".heic", ".heif")) or mime in ("image/heic", "image/heif"):
+                raise filetools.Rejected("Фото в формате HEIC пока не открывается. Сделай скриншот фото или выбери JPG.")
+            kind = filetools.kind_of(name, mime)
             if kind == "audio":
                 lang = str(request.data.get("language", ""))
                 text = ai.transcribe(raw, name, mime, lang if lang in ("ru", "en", "tg", "uz") else None)
@@ -597,3 +613,10 @@ class TrainingExportView(SecureAPIView):
         resp["Content-Disposition"] = 'attachment; filename="viggo-dataset.jsonl"'
         resp["Cache-Control"] = "no-store"
         return resp
+
+
+class UsageView(SecureAPIView):
+    """Сколько лимита израсходовано: проценты за 24 часа и за неделю и когда обновится."""
+
+    def get(self, request):
+        return Response(limits.state(request.user))

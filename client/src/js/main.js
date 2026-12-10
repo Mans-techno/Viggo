@@ -14,6 +14,7 @@
     me = u;
     try { if (u) localStorage.setItem(USER_KEY, JSON.stringify(u)); else localStorage.removeItem(USER_KEY); } catch (e) { /* без хранилища */ }
     if (!u) return;
+    if (window.ViggoLimits) setTimeout(window.ViggoLimits.load, 800);
     dispatchEvent(new CustomEvent('viggo:user', { detail: u }));
     $('me-name').textContent = u.name || '';
     $('me-email').textContent = u.email || '';
@@ -324,7 +325,7 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', train: 'Данные для обучения' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения' };
   var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
@@ -334,6 +335,7 @@
     if (!currentSection) loadMiniStats();
     if (currentSection === 'app') checkUpdate();
     if (currentSection === 'train') loadTraining();
+    if (currentSection === 'limits') window.ViggoLimits.load();
     Object.keys(SECTIONS).forEach(function (k) { $('sec-' + k).hidden = k !== currentSection; });
     $('settings-title').textContent = currentSection ? SECTIONS[currentSection] : 'Настройки';
     document.querySelector('#screen-settings .settings-body').scrollTop = 0;

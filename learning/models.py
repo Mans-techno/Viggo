@@ -109,3 +109,16 @@ class TrainingExample(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class Usage(models.Model):
+    """Сколько токенов ушло на ответы ученику. По этим записям считаются лимиты на 24 часа и на неделю.
+
+    Отдельно от диалогов: удаление чата не обнуляет лимит.
+    """
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="usage")
+    tokens = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "created_at"])]

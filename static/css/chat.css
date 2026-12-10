@@ -267,3 +267,10 @@ span.md-math-block { display: block; }
 /* Ничто внутри ответа не шире экрана: таблицы, код и формулы прокручиваются сами */
 .thread, .md, .md > *, .md li { min-width: 0; max-width: 100%; }
 .md pre, .md-math-block, .md-table { max-width: 100%; }
+
+/* Что умеет Viggo — на пустом экране */
+.can { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-5, 20px); }
+.can-item { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.can-item:hover, .can-item:focus-visible { color: var(--text); border-color: var(--accent); }
+.can-item svg { width: 18px; height: 18px; color: var(--accent); }

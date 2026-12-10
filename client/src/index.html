@@ -213,6 +213,7 @@
           </button>
         </div>
       </form>
+      <p class="limit-hint" id="limit-hint" hidden></p>
       <p class="composer-hint"><span class="hide-touch"><kbd>Enter</kbd> отправить · <kbd>Shift</kbd>+<kbd>Enter</kbd> новая строка · </span>Viggo может ошибаться</p>
     </div>
   </main>
@@ -319,6 +320,11 @@
           <a class="menu-row" href="#settings/security">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
             <span class="menu-text"><b>Аккаунт и безопасность</b><span>Пароль, выход со всех устройств</span></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <a class="menu-row" href="#settings/limits">
+            <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10"/><path d="M12 6v6l4 2"/></svg></span>
+            <span class="menu-text"><b>Лимиты</b><span id="menu-limits">Сколько вопросов осталось</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <a class="menu-row" href="#settings/data">
@@ -432,6 +438,24 @@
           <p>После смены пароля все другие устройства выйдут из аккаунта.</p>
           <div class="set-row"><span></span><button class="btn btn-primary" type="submit" id="pw-submit">Сменить пароль</button></div>
         </form>
+      </section>
+
+      <section class="set-section" id="sec-limits" hidden>
+        <div class="set-card">
+          <h2>Твои лимиты</h2>
+          <p>Чтобы Viggo быстро отвечал всем ученикам, у каждого есть лимит на 24 часа и на неделю. Он восстанавливается сам.</p>
+          <div class="limit" id="lim-day"><div class="limit-row"><b>24 часа</b><span class="limit-val"></span></div><div class="limit-bar"><i></i></div><p class="limit-note"></p></div>
+          <div class="limit" id="lim-week"><div class="limit-row"><b>Неделя</b><span class="limit-val"></span></div><div class="limit-bar"><i></i></div><p class="limit-note"></p></div>
+          <p class="limit-unl" id="lim-unl" hidden>У тебя нет лимитов.</p>
+        </div>
+        <div class="set-card">
+          <h2>Как растянуть лимит</h2>
+          <ul class="tips">
+            <li>Начинай новый диалог для новой темы: длинная переписка расходует лимит быстрее.</li>
+            <li>Задавай вопрос целиком в одном сообщении.</li>
+            <li>Короткие ответы («Кратко» в настройках обучения) тратят меньше.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="set-section" id="sec-data" hidden>
@@ -576,6 +600,7 @@
 <script src="js/api.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/limits.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/main.js"></script>
 </body>
