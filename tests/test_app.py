@@ -745,7 +745,7 @@ def test_photo_is_sent_to_vision_model_and_falls_back(settings, monkeypatch):
     done = next(e for e in read_events(post(c, url, {"content": "А это?", "attachments": [att2["id"]]})) if e["type"] == "done")
     assert done["assistant_message"]["content"] == "Не вижу фото"
     assert "посмотреть его сейчас не получилось" in calls[-1]["messages"][-1]["content"]
-    assert cache.get("viggo:vision-off") is True
+    assert cache.get("viggo:vision-off:qwen/qwen3.8-27b") is None  # одна неудача не выключает зрение на час
     # Чужое фото недоступно
     other = client(); register(other, email="other@example.com")
     assert other.get(f"/api/attachments/{att['id']}/").status_code == 404
@@ -1042,3 +1042,28 @@ def test_google_rejects_unverified_email(settings, monkeypatch):
     assert not User.objects.filter(email="x@gmail.com").exists()
     p = app.post("/api/auth/google/poll/", {"state": state, "verifier": "vv"}, content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
     assert p.status_code == 400
+
+
+def test_photo_survives_reasoning_param_error(settings, monkeypatch):
+    """Раньше 400 из-за параметров рассуждения выключал зрение на час — теперь повторяем запрос без них."""
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    settings.VISION_MODEL = "qwen/qwen3.8-27b"
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        if not body.get("stream"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+        calls.append(body)
+        if "reasoning_effort" in body and isinstance(body["messages"][-1]["content"], list):
+            return httpx.Response(400, json={"error": {"message": "reasoning_effort is not supported", "code": "invalid_request"}})
+        return httpx.Response(200, content=sse(["Красный квадрат"]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    att = upload(c, "photo.png", PNG, "image/png").json()["attachment"]
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    done = next(e for e in read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"attachments": [att["id"]]})) if e["type"] == "done")
+    assert done["assistant_message"]["content"] == "Красный квадрат"
+    assert isinstance(calls[-1]["messages"][-1]["content"], list) and "reasoning_effort" not in calls[-1]

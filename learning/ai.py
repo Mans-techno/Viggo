@@ -233,6 +233,7 @@ def status(deep=False):
             item["answered_by"] = used
             item["available"] = available_models(p)[:12]
             item["other"] = other_models(p)
+            item["vision"] = vision_probe(p)
         out.append(item)
     return out
 
@@ -374,6 +375,40 @@ def _async_client():
     return _client
 
 
+# Модели, которые видят фото: сначала из настроек, потом запасные (берём только те, что есть у провайдера)
+VISION_FALLBACKS = ["qwen/qwen3.8-27b", "meta-models/muse-spark-open", "qwen/qwen3.6-27b",
+                    "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]
+
+
+def vision_candidates():
+    names = [settings.VISION_MODEL] + [m for m in VISION_FALLBACKS if m != settings.VISION_MODEL]
+    p = (providers() or [None])[0]
+    have = set(available_models(p)) if p else set()
+    return [m for m in names if not have or m in have] or [settings.VISION_MODEL]
+
+
+PROBE_IMAGE = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAApUlEQVR42u3csREAEAxAUZw9FPYfSWGSmEBF47zfp/AuaeWISNpXEAACBAgQIECAAAkQIECAAAECBEiAAN2qngyP1l55Z5/TBjkxQIAAAQIkQIAAAQIECBAgAQIECBAgQIAAARIgQIAAAQIECJAAAQIECBAgQIAECBAgQIAAAQIESIAAAQIECBCg/8o+u7VBgAABAgQIECABAgQIECBAgAAJEKBbLRxECbuTUzYwAAAAAElFTkSuQmCC")
+
+
+def vision_probe(p):
+    """Для /healthz: видит ли модель картинку (красный квадрат). Без текста учеников и ключей."""
+    out = []
+    for m in vision_candidates()[:3]:
+        payload = build_payload(m, with_images([{"role": "user", "content": "Какого цвета квадрат? Одно слово."}], [PROBE_IMAGE]), [])
+        payload["max_tokens"] = 20
+        try:
+            r = _post(p, payload)
+            item = {"model": m, "http": r.status_code}
+            if r.ok:
+                item["answer"] = clean_reply(r.json()["choices"][0]["message"]["content"])[:40]
+            else:
+                item["error"] = _provider_code(r.text) + " " + _provider_message(r.text)
+        except requests.RequestException as e:
+            item = {"model": m, "http": type(e).__name__}
+        out.append(item)
+    return out
+
+
 IMAGE_NOTE = ("\n\n(Ученик прикрепил фото, но посмотреть его сейчас не получилось. "
               "Скажи об этом и попроси описать фото или переписать текст с него.)")
 
@@ -396,7 +431,12 @@ async def astream_model(system_prompt, history, result, images=None):
     """
     base_messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
     client = _async_client()
-    vision = bool(images) and not await sync_to_async(cache.get)("viggo:vision-off")
+    vision_models = []
+    if images:
+        for m in await sync_to_async(vision_candidates)():
+            if not await sync_to_async(cache.get)("viggo:vision-off:" + m):
+                vision_models.append(m)
+    vision = bool(vision_models)
     if images and not vision:
         result["no_vision"] = True
     for p in providers():
@@ -406,7 +446,7 @@ async def astream_model(system_prompt, history, result, images=None):
             strip_reasoning = switched = False
             while True:
                 if vision:
-                    use_model, messages = settings.VISION_MODEL, with_images(base_messages, images)
+                    use_model, messages = vision_models[0], with_images(base_messages, images)
                 elif images:
                     use_model = model
                     messages = base_messages[:-1] + [{"role": "user", "content": base_messages[-1]["content"] + IMAGE_NOTE}]
@@ -419,11 +459,18 @@ async def astream_model(system_prompt, history, result, images=None):
                 async with client.stream("POST", p["base"] + "/chat/completions", json=payload, headers=_headers(p)) as r:
                     if r.status_code >= 400:
                         body = (await r.aread()).decode("utf-8", "replace")
+                        if vision and r.status_code == 400 and "reasoning" in body and not strip_reasoning:
+                            strip_reasoning = True  # модель со зрением не знает параметров рассуждения
+                            continue
                         if vision and r.status_code in (400, 404, 413, 422):
-                            # Модель не видит картинки (или её нет) — отвечаем без фото и час не пробуем
-                            log.warning("Фото не принято моделью %s: HTTP %s %s", use_model, r.status_code, _provider_code(body))
-                            await sync_to_async(cache.set)("viggo:vision-off", True, 3600)
-                            vision, result["no_vision"] = False, True
+                            log.warning("Фото не принято моделью %s: HTTP %s %s %s", use_model, r.status_code,
+                                        _provider_code(body), _provider_message(body))
+                            if r.status_code == 404:  # модели больше нет — 10 минут её не пробуем
+                                await sync_to_async(cache.set)("viggo:vision-off:" + use_model, True, 600)
+                            vision_models.pop(0)
+                            strip_reasoning = False
+                            if not vision_models:  # ни одна модель не приняла фото — отвечаем без него
+                                vision, result["no_vision"] = False, True
                             continue
                         if r.status_code == 404 and "model" in body and not switched:
                             switched = True
@@ -469,6 +516,13 @@ async def astream_model(system_prompt, history, result, images=None):
                 return
     if is_configured():
         await sync_to_async(cache.set)(STATUS_CACHE_KEY, False, STATUS_TTL)
+
+
+def _provider_message(body):
+    try:
+        return str((json.loads(body).get("error") or {}).get("message") or "")[:160]
+    except (ValueError, AttributeError):
+        return ""
 
 
 def _provider_code(body):
