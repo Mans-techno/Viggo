@@ -84,6 +84,8 @@ jobs:
           node-version: "20"
       - name: Сборка установщика
         working-directory: desktop
+        env:
+          VIGGO_BUILD: ${{ github.run_number }}
         run: npx --yes @tauri-apps/cli@2 build --bundles nsis
       - name: Переименовать установщик
         shell: pwsh

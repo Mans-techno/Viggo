@@ -234,16 +234,6 @@ body { -webkit-user-select: none; user-select: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
-/* Плашка «Вышла новая версия» */
-.update-bar { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 76px);
-  width: min(560px, calc(100% - 2 * var(--space-3))); display: flex; align-items: center; gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-lg, 16px);
-  background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
-.update-bar[hidden] { display: none; }
-.update-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
-.update-text { flex: 1; min-width: 0; font-size: var(--text-sm); }
-.update-text b { font-weight: 600; }
-.update-text span { color: var(--text-muted); }
 .or[hidden], .google-wait[hidden], .google-btn[hidden] { display: none; }
 .google-wait .linklike { background: none; border: 0; color: var(--text-muted); padding: var(--space-2); }
 

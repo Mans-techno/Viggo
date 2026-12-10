@@ -136,18 +136,6 @@
     var name = userName.split(' ')[0];
     w.appendChild(el('h1', null, name ? 'Привет, ' + name + '!' : 'Привет!'));
     w.appendChild(el('p', null, 'Спроси о любой теме — объясню по шагам, с примерами и кодом.'));
-    // Что ещё умеет Viggo: подсказки сразу делают действие
-    var can = el('div', 'can');
-    [['Фото задачи', 'attach', 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
-     ['Голосовое', 'mic', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
-     ['PDF и Word', 'attach', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6']].forEach(function (c) {
-      var b = el('button', 'can-item'); b.type = 'button';
-      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + c[2] + '"/></svg>';
-      b.appendChild(el('span', null, c[0]));
-      b.addEventListener('click', function () { var t = $(c[1]); if (t) t.click(); });
-      can.appendChild(b);
-    });
-    w.appendChild(can);
     thread.appendChild(w);
   }
 

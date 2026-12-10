@@ -148,7 +148,6 @@
       if (r.ok) {
         setUser(r.data.user);
         pass.value = '';
-        updateBanner();
         location.hash = '';
         UI.busy(btn, false);
         route();
@@ -181,7 +180,7 @@
       if (r.status === 202) { g.timer = setTimeout(googlePoll, 2000); return; }
       googleStop();
       if (r.ok && r.data.user) {
-        setUser(r.data.user); location.hash = ''; route(); updateBanner();
+        setUser(r.data.user); location.hash = ''; route();
         if (r.data.created) Viggo.toast('Аккаунт создан. Добро пожаловать в Viggo!', 'success');
         return;
       }
@@ -219,8 +218,6 @@
 
   /* ---------- Новая версия приложения ---------- */
   function buildOf(v) { var m = /(\d+)$/.exec(String(v || '')); return m ? parseInt(m[1], 10) : 0; }
-  var IS_WIN = /tauri/.test(location.hostname) || location.protocol === 'tauri:';
-  var lastUpdateCheck = 0;
   function serverInfo() {
     return Viggo.publicGet('/api/app/version/').then(function (r) {
       if (r.ok) {
@@ -229,33 +226,8 @@
       return r;
     });
   }
-  function updateBanner() {
-    lastUpdateCheck = Date.now();
-    serverInfo().then(function (r) {
-      var mine = buildOf(window.VIGGO_CONFIG.version);
-      if (!Viggo.hasSession() || !r.ok || !r.data.build || !mine || r.data.build <= mine) { $('update-bar').hidden = true; return; }
-      var later = 0; try { later = parseInt(localStorage.getItem('viggo:update-later') || '0', 10); } catch (e) {}
-      if (later === r.data.build) return;  // эту версию уже отложили — напомним о следующей
-      $('update-bar-ver').textContent = ' 0.3.' + r.data.build;
-      var link = (IS_WIN ? r.data.windows : r.data.android) || r.data.page;
-      $('update-bar-go').href = link;
-      $('update-bar').dataset.build = r.data.build;
-      $('update-bar').hidden = false;
-    });
-  }
-  $('update-bar-go').addEventListener('click', function (e) {
-    e.preventDefault(); openOutside(this.href);
-    Viggo.toast('Скачивается новая версия. Установи её поверх этой — вход и чаты сохранятся.', 'info');
-  });
-  $('update-bar-close').addEventListener('click', function () {
-    try { localStorage.setItem('viggo:update-later', $('update-bar').dataset.build || '0'); } catch (e) {}
-    $('update-bar').hidden = true;
-  });
-  // Проверяем при запуске и при возвращении в приложение (не чаще раза в 3 часа)
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && Date.now() - lastUpdateCheck > 3 * 3600 * 1000) updateBanner();
-  });
-  setTimeout(updateBanner, 1500);
+  // О новой версии сообщает сам телефон или Windows (системное уведомление); здесь только узнаём, включён ли вход через Google
+  setTimeout(serverInfo, 300);
 
   // «Условия» и «Конфиденциальность» — внутри приложения, без сайта
   document.querySelectorAll('[data-doc]').forEach(function (b) {
