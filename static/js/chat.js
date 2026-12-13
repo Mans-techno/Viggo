@@ -659,6 +659,8 @@
 
   /* ---------- Старт ---------- */
   window.ViggoChat.open = function (id) { closeSide(); openConv(id); };
+  // Диалог, которого ещё нет в списке (задача дня): добавляем и открываем
+  window.ViggoChat.openNew = function (conv) { closeSide(); upsertConv(conv); openConv(conv.id); };
   // Новый диалог с готовым текстом (с экрана «Прогресс»): ученик сам решает, отправить ли
   window.ViggoChat.compose = function (text) {
     closeSide(); openConv(null);

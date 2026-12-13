@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UpdateWorker.schedule(this);  // уведомление телефона о новой версии
+        ReminderWorker.schedule(this, false);  // задача дня, если ученик её не выключил
         askNotifications();
         web = new WebView(this);
         web.setBackgroundColor(0xFF0A0A0B);
@@ -54,6 +56,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportMultipleWindows(false);
         s.setMediaPlaybackRequiresUserGesture(true);
+        // Мост для настроек задачи дня. Страницы в WebView — только свои (assets), чужие ссылки открываются снаружи
+        web.addJavascriptInterface(new Bridge(), "ViggoAndroid");
 
         final WebViewAssetLoader assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -110,8 +114,75 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(START);
+        boolean daily = opensDaily(getIntent());
+        getIntent().removeExtra(ReminderWorker.EXTRA_OPEN);  // при пересоздании экрана задачу дня заново не открываем
+        if (savedInstanceState != null && !daily) web.restoreState(savedInstanceState);
+        else web.loadUrl(daily ? START + "#daily" : START);
+    }
+
+    /** Нажали уведомление «Задача дня», когда приложение уже открыто. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (web != null && opensDaily(intent)) {
+            web.evaluateJavascript("location.hash = 'daily';", null);
+        }
+    }
+
+    private static boolean opensDaily(Intent intent) {
+        return intent != null && ReminderWorker.OPEN_DAILY.equals(intent.getStringExtra(ReminderWorker.EXTRA_OPEN));
+    }
+
+    /** Что интерфейс приложения может сказать телефону про задачу дня. Только настройки, без токенов. */
+    private class Bridge {
+        @JavascriptInterface
+        public void setReminder(boolean on, int hourOfDay, String title, String text) {
+            int hour = Math.max(0, Math.min(23, hourOfDay));
+            android.content.SharedPreferences.Editor e = ReminderWorker.prefs(MainActivity.this).edit()
+                    .putBoolean("reminder_on", on)
+                    .putInt("reminder_hour", hour);
+            if (title != null && !title.isEmpty()) e.putString("reminder_title", clip(title, 60));
+            if (text != null && !text.isEmpty()) e.putString("reminder_text", clip(text, 200));
+            android.content.SharedPreferences p = ReminderWorker.prefs(MainActivity.this);
+            boolean changed = p.getBoolean("reminder_on", false) != on
+                    || p.getInt("reminder_hour", ReminderWorker.DEFAULT_HOUR) != hour;
+            e.apply();
+            ReminderWorker.schedule(MainActivity.this, changed);
+        }
+
+        /** Ученик сегодня уже занимался: сегодняшнее напоминание не нужно. */
+        @JavascriptInterface
+        public void studiedToday() {
+            ReminderWorker.prefs(MainActivity.this).edit().putString("studied_day", ReminderWorker.today()).apply();
+        }
+
+        /** Выход из аккаунта: напоминания выключаются, текст с темой стирается. */
+        @JavascriptInterface
+        public void clearReminder() {
+            ReminderWorker.prefs(MainActivity.this).edit()
+                    .putBoolean("reminder_on", false).remove("reminder_title").remove("reminder_text").apply();
+            ReminderWorker.schedule(MainActivity.this, true);
+        }
+
+        @JavascriptInterface
+        public boolean notificationsAllowed() {
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                return nm == null || nm.areNotificationsEnabled();
+            }
+            return checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        /** Ученик включил задачу дня: спросить разрешение на уведомления (Android 13+). */
+        @JavascriptInterface
+        public void askNotifications() {
+            if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAllowed()) return;
+            runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, ASK_NOTIFY));
+        }
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
     }
 
     private void openOutside(Uri url) {

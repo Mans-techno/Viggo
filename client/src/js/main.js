@@ -52,9 +52,25 @@
       return;
     }
     if (h === 'progress') { show('progress'); window.ViggoProgress.load(); return; }
+    if (h === 'daily') { openDaily(); return; }
     if (h === 'help' || h === 'settings/about') { show('help'); document.querySelector('#screen-help .settings-body').scrollTop = 0; return; }
     show('chat');
     if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
+  }
+
+  // Задача дня (нажали уведомление телефона): создаём или берём сегодняшнюю и открываем в чате
+  function openDaily() {
+    history.replaceState(null, '', location.pathname); lastHash = '';
+    show('chat');
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* старый WebView */ }
+    Viggo.post('/api/daily/', { tz: tz }).then(function (r) {
+      var conv = r.ok ? r.data.conversation : null;
+      // 409 — новый ученик: первый запуск покажется в чате сам
+      if (!conv && r.status !== 409) Viggo.toast(r.data.error || 'Не получилось открыть задачу дня', 'error');
+      if (chatStarted && conv) { window.ViggoChat.openNew(conv); return; }
+      if (conv) { try { localStorage.setItem('viggo:conv', String(conv.id)); } catch (e) { /* без хранилища */ } }
+      if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
+    });
   }
 
   window.ViggoApp = {

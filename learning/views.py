@@ -15,11 +15,13 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, limits, onboarding, subjects
+from . import ai, daily, limits, onboarding, subjects
 from .models import Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
 MAX_MESSAGE = 4000
+# Задачи, которые Viggo даёт сам (первая задача, задача дня): их не оценивают и не перегенерируют
+TASK_MODELS = (onboarding.FIRST_TASK_MODEL, daily.DAILY_TASK_MODEL)
 MAX_FILES = 5
 log = logging.getLogger("viggo.chat")
 
@@ -46,7 +48,7 @@ class MessageSerializer(serializers.ModelSerializer):
         fields = ("id", "role", "content", "created_at", "is_demo", "rating", "attachments", "first_task")
 
     def get_first_task(self, msg):
-        return msg.model == onboarding.FIRST_TASK_MODEL
+        return msg.model in TASK_MODELS
 
 
 class FactSerializer(serializers.ModelSerializer):
@@ -282,7 +284,7 @@ class RegenerateView(SecureAPIView):
         if stop:
             return Response(stop, status=status.HTTP_429_TOO_MANY_REQUESTS)
         last = conv.messages.order_by("-created_at", "-id").first()
-        if last is None or last.model == onboarding.FIRST_TASK_MODEL:  # первую задачу не перегенерируем
+        if last is None or last.model in TASK_MODELS:  # задачу от Viggo не перегенерируем
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
         if last.role == "assistant":
             last.delete()
@@ -558,7 +560,7 @@ class RateView(SecureAPIView):
 
     def post(self, request, pk):
         from django.utils import timezone
-        msg = get_object_or_404(Message.objects.exclude(model=onboarding.FIRST_TASK_MODEL),
+        msg = get_object_or_404(Message.objects.exclude(model__in=TASK_MODELS),
                                 pk=pk, conversation__user=request.user, role="assistant", is_demo=False)
         try:
             value = int(request.data.get("value", 0))
@@ -645,3 +647,23 @@ class OnboardingView(SecureAPIView):
         from accounts.serializers import UserSerializer
         return Response({"conversation": ConversationSerializer(conv).data,
                          "user": UserSerializer(request.user).data}, status=status.HTTP_201_CREATED)
+
+
+class DailyTaskView(SecureAPIView):
+    """Задача дня. GET — текст для уведомления телефона, POST — диалог с задачей (одна в день)."""
+    throttle_scope = "chat"
+
+    def get_throttles(self):
+        if self.request.method == "POST":  # здесь может отвечать модель
+            return [ScopedRateThrottle(), UserRateThrottle()]
+        return super().get_throttles()
+
+    def get(self, request):
+        return Response(daily.preview(request.user, daily.zone(request.query_params.get("tz"))))
+
+    def post(self, request):
+        if onboarding.needs_onboarding(request.user):
+            return Response({"error": "Сначала первый запуск"}, status=409)
+        conv, created = daily.create(request.user, daily.zone(request.data.get("tz")))
+        return Response({"conversation": ConversationSerializer(conv).data, "created": created},
+                        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

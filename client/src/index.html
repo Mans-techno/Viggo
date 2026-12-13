@@ -406,6 +406,21 @@
           <label class="check"><input type="checkbox" id="s-auto"><span><strong>Запоминать факты из чата</strong>Например, что ты изучаешь и что даётся трудно. Список всегда можно открыть и почистить.</span></label>
           <p class="hint">Изменения сохраняются сами.</p>
         </form>
+        <div class="set-card" id="reminder-card" hidden>
+          <h2>Задача дня</h2>
+          <label class="switch-row"><span><strong>Напоминать каждый день</strong>Телефон напомнит, если ты сегодня ещё не занимался. Задача — по теме, где были ошибки.</span><input type="checkbox" class="switch" data-pref="reminderOn" id="reminder-on"></label>
+          <div class="field" id="reminder-time">
+            <span class="label" id="lbl-reminder">Во сколько</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-reminder" data-pref-group="reminderHour">
+              <button type="button" data-value="9">9:00</button><button type="button" data-value="14">14:00</button><button type="button" data-value="18">18:00</button><button type="button" data-value="20">20:00</button>
+            </div>
+          </div>
+          <div id="reminder-blocked" hidden>
+            <p class="hint">Уведомления для Viggo сейчас выключены, и напоминание не придёт. Если кнопка не помогает, включи их в настройках телефона: Приложения → Viggo → Уведомления.</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="reminder-allow">Разрешить уведомления</button>
+          </div>
+          <p class="hint">Эта настройка хранится на этом телефоне.</p>
+        </div>
       </section>
 
       <section class="set-section" id="sec-security" hidden>
@@ -597,5 +612,6 @@
 <script src="js/limits.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/main.js"></script>
+<script src="js/reminder.js"></script>
 </body>
 </html>
