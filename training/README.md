@@ -17,7 +17,7 @@ python training/prepare.py viggo-dataset.jsonl --exam training/exam.jsonl --extr
 
 ## 2. Экзамен — `eval_sql.py`
 
-Отложи 30 задач в `training/exam.jsonl` и никогда не учи на них модель. Формат — как в `exam_example.jsonl`:
+Экзамен уже лежит в `training/exam.jsonl`: 30 новых задач (10 лёгких, 13 средних, 7 сложных), которых нет среди 150 обучающих. Никогда не учи на них модель. Каждую задачу проверяет `build_exam.py`: эталон даёт непустой результат, другое верное решение совпадает с ним, а типичная ошибка даёт другой ответ. Чтобы поменять задачи, правь `build_exam.py` и пересобери файл: `python training/build_exam.py training training/exam.jsonl`. Формат — как в `exam_example.jsonl`:
 
 ```json
 {"id": "1", "question": "...", "schema": "CREATE TABLE ...; INSERT INTO ...;", "answer_sql": "SELECT ..."}
