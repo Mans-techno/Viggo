@@ -187,10 +187,13 @@
       }, function () { toast('Не удалось скопировать', 'error'); });
     });
     acts.appendChild(copy);
-    var regen = iconBtn('Ответить заново', ICON.redo); regen.classList.add('regen');
-    regen.addEventListener('click', function () { regenerate(m); });
-    acts.appendChild(regen);
-    if (!msg.is_demo && msg.id && Viggo.post) {
+    // Первую задачу (первый запуск) не перегенерируют и не оценивают: её написал не ИИ
+    if (!msg.first_task) {
+      var regen = iconBtn('Ответить заново', ICON.redo); regen.classList.add('regen');
+      regen.addEventListener('click', function () { regenerate(m); });
+      acts.appendChild(regen);
+    }
+    if (!msg.is_demo && !msg.first_task && msg.id && Viggo.post) {
       var up = iconBtn('Хороший ответ', ICON.up), down = iconBtn('Плохой ответ', ICON.down);
       up.classList.add('rate'); down.classList.add('rate');
       var paintRate = function (v) {
@@ -301,6 +304,7 @@
     if ((!text && !ready.length) || sending) return;
     if (pending.some(function (a) { return a.state === 'uploading'; })) { toast('Подожди, файл ещё загружается', 'info'); return; }
     if (!navigator.onLine) { toast('Нет интернета. Проверь подключение и попробуй снова.', 'error'); return; }
+    if (thread.querySelector('.onboard') && window.ViggoOnboarding) window.ViggoOnboarding.skip(me);
     if (thread.querySelector('.welcome')) thread.textContent = '';
     input.value = ''; pending = []; renderPending(); autosize();
     thread.appendChild(userNode(text, true, ready));
@@ -662,7 +666,22 @@
   };
   updateSend();  // при старте видна одна кнопка: микрофон
   var startId = savedConv();
-  loadConvs().then(function () { openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null); });
+  // На сайте профиль берём с сервера, в приложении он уже есть после входа
+  var meReady = (me || APP) ? Promise.resolve(me) : Viggo.get('/api/auth/me/').then(function (r) { return r.ok ? r.data.user : null; }, function () { return null; });
+  Promise.all([loadConvs(), meReady]).then(function (res) {
+    var who = res[1], Onb = window.ViggoOnboarding;
+    // Новый ученик: сначала три вопроса и первая задача
+    if (Onb && Onb.should(who, convs)) { firstRun(who); return; }
+    openConv(startId && convs.some(function (c) { return c.id === startId; }) ? startId : null);
+  });
+  function firstRun(who) {
+    activeId = null; setTitle(''); setUrl(null);
+    window.ViggoOnboarding.show(thread, who, LOGO, function (conv) {
+      if (who) who.needs_onboarding = false;
+      upsertConv(conv);
+      openConv(conv.id);
+    }, function () { welcome(); input.focus(); });
+  }
   loadFacts();
   }
 })();

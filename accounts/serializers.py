@@ -7,8 +7,9 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined", "is_owner", "has_password")
-        read_only_fields = ("id", "email", "date_joined", "is_owner", "has_password")
+        fields = ("id", "email", "name", "level", "answer_style", "language", "goals", "auto_memory", "date_joined", "is_owner", "has_password",
+                  "needs_onboarding")
+        read_only_fields = ("id", "email", "date_joined", "is_owner", "has_password", "needs_onboarding")
 
     has_password = serializers.SerializerMethodField()
 
@@ -16,6 +17,11 @@ class UserSerializer(serializers.ModelSerializer):
         return user.has_usable_password()
 
     is_owner = serializers.SerializerMethodField()
+    needs_onboarding = serializers.SerializerMethodField()
+
+    def get_needs_onboarding(self, user):
+        from learning.onboarding import needs_onboarding
+        return needs_onboarding(user)
 
     def get_is_owner(self, user):
         from django.conf import settings

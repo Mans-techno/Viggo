@@ -15,7 +15,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, limits, subjects
+from . import ai, limits, onboarding, subjects
 from .models import Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -39,10 +39,14 @@ class AttachmentSerializer(serializers.ModelSerializer):
 
 class MessageSerializer(serializers.ModelSerializer):
     attachments = AttachmentSerializer(many=True, read_only=True)
+    first_task = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ("id", "role", "content", "created_at", "is_demo", "rating", "attachments")
+        fields = ("id", "role", "content", "created_at", "is_demo", "rating", "attachments", "first_task")
+
+    def get_first_task(self, msg):
+        return msg.model == onboarding.FIRST_TASK_MODEL
 
 
 class FactSerializer(serializers.ModelSerializer):
@@ -278,7 +282,7 @@ class RegenerateView(SecureAPIView):
         if stop:
             return Response(stop, status=status.HTTP_429_TOO_MANY_REQUESTS)
         last = conv.messages.order_by("-created_at", "-id").first()
-        if last is None:
+        if last is None or last.model == onboarding.FIRST_TASK_MODEL:  # первую задачу не перегенерируем
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
         if last.role == "assistant":
             last.delete()
@@ -554,7 +558,8 @@ class RateView(SecureAPIView):
 
     def post(self, request, pk):
         from django.utils import timezone
-        msg = get_object_or_404(Message, pk=pk, conversation__user=request.user, role="assistant", is_demo=False)
+        msg = get_object_or_404(Message.objects.exclude(model=onboarding.FIRST_TASK_MODEL),
+                                pk=pk, conversation__user=request.user, role="assistant", is_demo=False)
         try:
             value = int(request.data.get("value", 0))
         except (TypeError, ValueError):
@@ -620,3 +625,23 @@ class UsageView(SecureAPIView):
 
     def get(self, request):
         return Response(limits.state(request.user))
+
+
+class OnboardingSerializer(serializers.Serializer):
+    subject = serializers.ChoiceField(choices=list(onboarding.SUBJECTS))
+    level = serializers.ChoiceField(choices=list(onboarding.LEVELS))
+    goal = serializers.ChoiceField(choices=list(onboarding.GOALS))
+
+
+class OnboardingView(SecureAPIView):
+    """Первый запуск: ответы на три вопроса → профиль, память и диалог с первой задачей."""
+
+    def post(self, request):
+        s = OnboardingSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        if not onboarding.needs_onboarding(request.user):
+            return Response({"error": "Первый запуск уже пройден"}, status=409)
+        conv = onboarding.complete(request.user, **s.validated_data)
+        from accounts.serializers import UserSerializer
+        return Response({"conversation": ConversationSerializer(conv).data,
+                         "user": UserSerializer(request.user).data}, status=status.HTTP_201_CREATED)

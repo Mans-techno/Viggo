@@ -268,3 +268,22 @@ span.md-math-block { display: block; }
 .thread, .md, .md > *, .md li { min-width: 0; max-width: 100%; }
 .md pre, .md-math-block, .md-table { max-width: 100%; }
 
+
+/* ---------- Первый запуск: три вопроса ---------- */
+.onboard { width: 100%; max-width: 560px; margin-top: 4vh; }
+.onboard h1 { outline: none; }
+.onb-hello { color: var(--text); font-weight: 500; }
+.onb-step { color: var(--text-muted); font-size: var(--text-xs); letter-spacing: .04em; text-transform: uppercase; }
+.onb-options { width: 100%; margin-top: var(--space-4); display: grid; gap: var(--space-2); text-align: left; }
+.onb-grid { grid-template-columns: 1fr 1fr; }
+.onb-options button {
+  display: grid; gap: 2px; min-height: 52px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: var(--surface-1); color: var(--text); font: inherit; text-align: left;
+  cursor: pointer; transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+.onb-options button b { font-weight: 600; font-size: var(--text-sm); }
+.onb-options button span { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.4; }
+.onb-options button:hover, .onb-options button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.onb-foot { width: 100%; display: flex; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
+.onboard .skeleton { width: 60%; }
+@media (max-width: 330px) { .onb-grid { grid-template-columns: 1fr; } }

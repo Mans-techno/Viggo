@@ -19,6 +19,7 @@ urlpatterns = [
     path("topics/<int:pk>/", views.TopicItemView.as_view()),
     path("messages/<int:pk>/rate/", views.RateView.as_view()),
     path("usage/", views.UsageView.as_view()),
+    path("onboarding/", views.OnboardingView.as_view()),
     path("training/stats/", views.TrainingStatsView.as_view()),
     path("training/link/", views.TrainingLinkView.as_view()),
     path("training/export/", views.TrainingExportView.as_view()),

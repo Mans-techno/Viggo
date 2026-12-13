@@ -20,7 +20,7 @@ STATIC = ROOT / "static"
 
 SHARED = [
     "css/tokens.css", "css/components.css", "css/auth.css", "css/chat.css",
-    "js/theme.js", "js/ui.js", "js/markdown.js", "js/chat.js",
+    "js/theme.js", "js/ui.js", "js/markdown.js", "js/chat.js", "js/onboarding.js",
     "icons/icon-192.png", "icons/icon-512.png",
     "vendor",
 ]
