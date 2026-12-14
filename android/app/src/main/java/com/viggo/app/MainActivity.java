@@ -2,6 +2,7 @@ package com.viggo.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -58,6 +59,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         // Мост для настроек задачи дня. Страницы в WebView — только свои (assets), чужие ссылки открываются снаружи
         web.addJavascriptInterface(new Bridge(), "ViggoAndroid");
+        // Только тестовая сборка (debuggable): WebView можно проверить через DevTools. В релизе выключено.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
 
         final WebViewAssetLoader assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))

@@ -67,10 +67,77 @@
     copy.addEventListener('click', function () {
       copyText(code).then(function () { copy.textContent = 'Скопировано'; setTimeout(function () { copy.textContent = 'Копировать'; }, 1500); });
     });
-    head.appendChild(copy);
     var pre = el('pre'); var c = el('code', lang ? 'language-' + lang.toLowerCase() : '', code);
+    // Плагин «SQL-песочница» (только в приложениях): кнопка «Запустить» под SQL-кодом
+    var box = window.ViggoSqlBox, plugins = window.ViggoPlugins;
+    if (box && plugins && plugins.enabled('sql') && box.isSql(lang) && code.trim()) {
+      var run = el('button', 'md-run', 'Запустить'); run.type = 'button';
+      var out = el('div', 'md-result'); out.hidden = true; out.setAttribute('aria-live', 'polite');
+      run.addEventListener('click', function () {
+        run.disabled = true; run.textContent = 'Выполняю…';
+        box.run(code).then(function (r) {
+          run.disabled = false; run.textContent = 'Запустить ещё раз';
+          showResult(out, r, code);
+        });
+      });
+      head.appendChild(run);
+      head.appendChild(copy);
+      pre.appendChild(c); wrap.appendChild(head); wrap.appendChild(pre); wrap.appendChild(out);
+      return wrap;
+    }
+    head.appendChild(copy);
     pre.appendChild(c); wrap.appendChild(head); wrap.appendChild(pre);
     return wrap;
+  }
+
+  // Результат запроса из SQL-песочницы: таблица, число изменённых строк или ошибка
+  function showResult(out, r, code) {
+    out.textContent = ''; out.hidden = false;
+    out.classList.toggle('is-error', !!r.error);
+    if (r.error) { out.appendChild(el('p', 'md-result-note', r.error)); out.appendChild(askButton(code, r)); return; }
+    r.results.forEach(function (res) {
+      var scroll = el('div', 'md-table'), table = el('table'), thead = el('thead'), tr = el('tr');
+      res.columns.forEach(function (col) { tr.appendChild(el('th', '', col)); });
+      thead.appendChild(tr); table.appendChild(thead);
+      var tbody = el('tbody');
+      res.rows.forEach(function (row) {
+        var rtr = el('tr');
+        row.forEach(function (v) { rtr.appendChild(v === null ? el('td', 'md-null', 'NULL') : el('td', '', String(v))); });
+        tbody.appendChild(rtr);
+      });
+      table.appendChild(tbody); scroll.appendChild(table); out.appendChild(scroll);
+      var note = res.total === 0 ? 'Запрос ничего не вернул.'
+        : res.total > res.rows.length ? 'Показаны первые ' + res.rows.length + ' строк из ' + res.total + '.'
+        : 'Строк: ' + res.total + '.';
+      out.appendChild(el('p', 'md-result-note', note));
+    });
+    if (!r.results.length) {
+      out.appendChild(el('p', 'md-result-note', r.changed ? 'Готово. Изменено строк: ' + r.changed + '.' : 'Готово. Запрос ничего не вернул.'));
+    }
+    out.appendChild(askButton(code, r));
+  }
+
+  // «Спросить Viggo»: запрос и его результат (или ошибка) уходят в поле ввода, Viggo разберёт их в ответе
+  function askButton(code, r) {
+    var b = el('button', 'md-ask', r.error ? 'Спросить Viggo об ошибке' : 'Спросить Viggo о результате'); b.type = 'button';
+    b.addEventListener('click', function () {
+      document.dispatchEvent(new CustomEvent('viggo:ask', { detail: { text: askText(code, r) } }));
+    });
+    return b;
+  }
+  function askText(code, r) {
+    var t = 'Я запустил в SQL-песочнице запрос:\n```sql\n' + code.trim() + '\n```\n';
+    if (r.error) return t + 'Получил ошибку: ' + r.error + '\nОбъясни, в чём ошибка и как её исправить.';
+    var parts = r.results.map(function (res) {
+      var head = '| ' + res.columns.join(' | ') + ' |';
+      var rows = res.rows.slice(0, 10).map(function (row) {
+        return '| ' + row.map(function (v) { return v === null ? 'NULL' : String(v).replace(/\|/g, '/'); }).join(' | ') + ' |';
+      });
+      return [head, '|' + res.columns.map(function () { return ' --- '; }).join('|') + '|'].concat(rows).join('\n')
+        + (res.total > rows.length ? '\n(всего строк: ' + res.total + ', показаны первые ' + rows.length + ')' : '');
+    });
+    if (!parts.length) parts = [r.changed ? 'Запрос изменил строк: ' + r.changed + '.' : 'Запрос ничего не вернул.'];
+    return t + 'Результат:\n' + parts.join('\n\n') + '\nОбъясни результат: почему получилось именно так?';
   }
 
   // Модели иногда пишут формулы как \[ … \] и \( … \): приводим к $$…$$ и $…$, иначе видно сырой LaTeX.

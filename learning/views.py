@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, daily, limits, onboarding, subjects
+from . import ai, daily, limits, onboarding, plugins, subjects
 from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -121,6 +121,7 @@ class MessagesView(SecureAPIView):
         text = s.validated_data["content"]
         client_id = s.validated_data.get("client_id", "")
         user = request.user
+        user._plugins = plugins.from_request(request.data)  # включённые плагины приложения
 
         if client_id:
             # Повторная отправка (обрыв сети, двойное нажатие): возвращаем уже сохранённое
@@ -282,6 +283,7 @@ class RegenerateView(SecureAPIView):
 
     def post(self, request, pk):
         conv = own_conversation(request, pk)
+        request.user._plugins = plugins.from_request(request.data)
         stop = limits.blocked(request.user)
         if stop:
             return Response(stop, status=status.HTTP_429_TOO_MANY_REQUESTS)

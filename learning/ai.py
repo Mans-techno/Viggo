@@ -11,6 +11,8 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from .plugins import prompt_lines as plugin_prompt_lines
+
 log = logging.getLogger("viggo.ai")
 
 HISTORY_LIMIT = 20
@@ -67,6 +69,7 @@ def build_system_prompt(user, facts, topics=()):
         lines.append("Что ты знаешь об ученике (учитывай, но не перечисляй без повода):\n- "
                      + "\n- ".join(f[:200] for f in facts[:MAX_FACTS]))
     lines += topic_lines(topics)
+    lines += plugin_prompt_lines(getattr(user, "_plugins", ()))
     return "\n".join(lines)
 
 
