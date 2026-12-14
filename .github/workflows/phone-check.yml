@@ -5,8 +5,6 @@ name: phone-check
 # Запускается вручную (Actions → phone-check → Run workflow).
 on:
   workflow_dispatch:
-  push:
-    branches: [sql-sandbox]
 
 jobs:
   emulator:

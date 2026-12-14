@@ -1,0 +1,36 @@
+name: model-check
+
+# Проверка ответов модели с SQL-песочницей на сервере Viggo (превью ветки или сайт).
+# Создаёт временный тестовый аккаунт и в конце удаляет его. Запуск вручную: Actions → model-check.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Адрес сервера Viggo"
+        required: true
+        default: "https://viggo-blue.vercel.app"
+  push:
+    branches: [sql-sandbox]
+    paths: [".github/scripts/model_check.py", ".github/workflows/model-check.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - name: Ответы модели и запросы в песочнице
+        env:
+          PYTHONIOENCODING: utf-8
+          URL: ${{ github.event.inputs.url || 'https://viggo-git-sql-sandbox-mans-techno.vercel.app' }}
+        run: python .github/scripts/model_check.py "$URL"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-check
+          path: model-check.json
+          if-no-files-found: ignore
