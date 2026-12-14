@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var KEY = 'viggo:prefs';
-  var DEFAULTS = { enterSend: true, suggestions: true, voiceLang: 'auto', voiceAutoSend: false, textSize: 'm', lessMotion: false, reminderOn: false, reminderHour: '18' };
+  var DEFAULTS = { enterSend: true, suggestions: true, voiceLang: 'auto', voiceAutoSend: false, textSize: 'm', lessMotion: false, reminderOn: false, reminderHour: '18', plugins: {} };
   var data = {};
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { data = {}; }
   var root = document.documentElement;

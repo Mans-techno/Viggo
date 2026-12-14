@@ -256,3 +256,8 @@ body { -webkit-user-select: none; user-select: none; }
 .limit-card { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface); margin: var(--space-2) 0; }
 .limit-card b { font-weight: 600; }
 .limit-card p { color: var(--text-muted); font-size: var(--text-sm); }
+
+/* Плагины */
+#plugin-list { display: grid; gap: var(--space-4); }
+.sql-tables { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); }
+.sql-tables code { color: var(--text); font: 13px/1.5 var(--font-mono); overflow-wrap: anywhere; }

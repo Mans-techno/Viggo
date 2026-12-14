@@ -313,7 +313,7 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', plugins: 'Плагины', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения' };
   var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
@@ -421,6 +421,35 @@
     g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { Prefs.set(k, b.getAttribute('data-value')); mark(); } });
     mark();
   });
+
+  // Плагины: переключатель на каждый, у SQL-песочницы — список учебных таблиц и сброс базы
+  (function () {
+    var list = $('plugin-list'), Plugins = window.ViggoPlugins, Box = window.ViggoSqlBox;
+    if (!list || !Plugins) return;
+    Plugins.list.forEach(function (p) {
+      var card = document.createElement('div'); card.className = 'set-card';
+      var label = document.createElement('label'); label.className = 'switch-row';
+      var text = document.createElement('span');
+      var name = document.createElement('strong'); name.textContent = p.name;
+      text.appendChild(name); text.appendChild(document.createTextNode(p.about));
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'switch';
+      cb.checked = Plugins.enabled(p.id);
+      cb.addEventListener('change', function () {
+        Plugins.set(p.id, cb.checked);
+        Viggo.toast(cb.checked ? p.name + ' включена' : p.name + ' выключена', 'success');
+      });
+      label.appendChild(text); label.appendChild(cb); card.appendChild(label); list.appendChild(card);
+    });
+    if (Box) {
+      Box.tables.forEach(function (t) {
+        var li = document.createElement('li');
+        var code = document.createElement('code'); code.textContent = t.name + '(' + t.cols + ')';
+        li.appendChild(code); li.appendChild(document.createTextNode(' — ' + t.about));
+        $('sql-tables').appendChild(li);
+      });
+      $('sql-reset').addEventListener('click', function () { Box.reset(); Viggo.toast('Учебная база сброшена', 'success'); });
+    }
+  })();
 
   // Данные для обучения своей модели: видит только владелец Viggo
   function loadTraining() {

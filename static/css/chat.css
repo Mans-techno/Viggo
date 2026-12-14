@@ -287,3 +287,13 @@ span.md-math-block { display: block; }
 .onb-foot { width: 100%; display: flex; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
 .onboard .skeleton { width: 60%; }
 @media (max-width: 330px) { .onb-grid { grid-template-columns: 1fr; } }
+
+/* Плагин «SQL-песочница»: кнопка «Запустить» и результат запроса под блоком кода */
+.md-run { margin-left: auto; margin-right: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--accent); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font: 600 var(--text-xs)/1 var(--font-body); cursor: pointer; }
+.md-run:hover { filter: brightness(1.08); }
+.md-run:disabled { opacity: .6; cursor: progress; }
+.md-result { padding: var(--space-3); border-top: 1px solid var(--border); background: var(--surface-1, transparent); display: grid; gap: var(--space-2); }
+.md-result .md-table { max-height: 320px; overflow: auto; }
+.md-result .md-null { color: var(--text-faint); font-style: italic; }
+.md-result-note { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+.md-result.is-error .md-result-note { color: var(--danger); font-size: var(--text-sm); }

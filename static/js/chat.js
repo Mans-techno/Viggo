@@ -461,6 +461,8 @@
 
   // Общий путь для отправки и «Ответить заново»: поток, если он есть, иначе обычный запрос
   function ask(url, body, before) {
+    // Включённые плагины (только в приложениях): модель знает, например, про SQL-песочницу
+    if (window.ViggoPlugins) body.plugins = window.ViggoPlugins.active();
     var typing = typingNode();
     if (before) before.replaceWith(typing); else thread.appendChild(typing);
     toBottom(true);
