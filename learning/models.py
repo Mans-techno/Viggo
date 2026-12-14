@@ -42,6 +42,11 @@ class MemoryFact(models.Model):
         ordering = ["created_at"]
 
 
+# Важная тема: в ней ошибались, её уже поняли или спрашивали о ней не меньше трёх раз.
+# Разовые вопросы хранятся тихо (чтобы заметить повтор), но не попадают ни в подсказку модели, ни в «Прогресс».
+IMPORTANT_TOPIC = models.Q(mistakes__gt=0) | models.Q(understood__gt=0) | models.Q(asked__gte=3)
+
+
 class TopicProgress(models.Model):
     """Учебная тема в памяти ученика: что он спрашивал, что понял и где ошибается.
 

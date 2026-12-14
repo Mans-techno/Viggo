@@ -1,3 +1,4 @@
+import re
 import asyncio
 import json
 import logging
@@ -16,7 +17,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from accounts.views import SecureAPIView
 
 from . import ai, daily, limits, onboarding, plugins, subjects
-from .models import Attachment, Conversation, MemoryFact, Message, TopicProgress
+from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
 MAX_MESSAGE = 4000
@@ -161,7 +162,8 @@ MAX_TOPICS = 200
 
 def context_for(conv, user):
     facts = list(user.memory.values_list("text", flat=True))
-    user._topics = list(user.topics.all()[:60])  # свежие темы — для подсказки модели
+    user._topics = list(user.topics.filter(IMPORTANT_TOPIC)[:60])  # только важные темы — для подсказки модели
+    user._known = list(user.topics.values_list("name", flat=True)[:80])  # все названия — чтобы не плодить дубли
     # Демо-ответы в контекст модели не попадают
     recent = list(conv.messages.filter(is_demo=False).prefetch_related("attachments")
                   .order_by("-created_at", "-id")[: ai.HISTORY_LIMIT])[::-1]
@@ -234,8 +236,8 @@ def stream_answer(conv, user, user_msg, learned):
         # После ответа (ученик уже видит его целиком) — отмечаем тему в памяти ученика
         if user.auto_memory and not payload["demo"]:
             try:
-                known = [t.name for t in user._topics]
-                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known), 25)
+                known = user._known
+                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known, getattr(user, "language", "ru") or "ru"), 25)
                 if found:
                     topic = await sync_to_async(record_topic)(user, found)
                     yield line({"type": "topic", "topic": TopicSerializer(topic).data})
@@ -299,8 +301,23 @@ class RegenerateView(SecureAPIView):
         return Response(reply_payload(conv, user_msg, bot_msg, []), status=status.HTTP_201_CREATED)
 
 
+TASK_RE = re.compile(r"(^|\n)\s*(дана|дано|даны|напиши|напишите|реализуй|реализуйте|найди|найдите|given|write a|return|function|def |class |select |```)", re.I)
+
+
+def worth_remembering(text):
+    """Запоминаем то, что ученик рассказал о себе, а не условия задач и код."""
+    t = text.strip()
+    if len(t) > 400 or t.count("\n") > 4:
+        return False
+    if TASK_RE.search(t) or re.search(r"[{};=<>]{2,}|\w+\(.*\)", t):
+        return False
+    return True
+
+
 def remember(user, text):
     learned = []
+    if not worth_remembering(text):
+        return learned
     for key, fact in ai.extract_facts(text):
         if key:
             user.memory.filter(key=key).delete()  # имя или возраст бывают одни: заменяем старое
@@ -336,7 +353,9 @@ def record_topic(user, found):
     topic = user.topics.filter(key=key).first()
     if topic is None:
         if user.topics.count() >= MAX_TOPICS:
-            user.topics.order_by("updated_at").first().delete()  # забываем самую давнюю тему
+            # забываем сначала давний разовый вопрос, и только если таких нет — давнюю важную тему
+            old = user.topics.exclude(IMPORTANT_TOPIC).order_by("updated_at").first() or user.topics.order_by("updated_at").first()
+            old.delete()
         topic = TopicProgress(user=user, key=key, name=found["topic"], subject=found["subject"])
     if found["signal"] == "understood":
         topic.understood += 1
@@ -351,7 +370,7 @@ def record_topic(user, found):
 
 class TopicsView(SecureAPIView):
     def get(self, request):
-        return Response({"topics": TopicSerializer(request.user.topics.all(), many=True).data})
+        return Response({"topics": TopicSerializer(request.user.topics.filter(IMPORTANT_TOPIC), many=True).data})
 
     def delete(self, request):
         request.user.topics.all().delete()
@@ -458,7 +477,7 @@ class ProgressView(SecureAPIView):
             "subjects": subj,
             "recent": recent,
             "subject_names": subjects.NAMES,
-            "topics": TopicSerializer(user.topics.all()[:60], many=True).data,
+            "topics": TopicSerializer(user.topics.filter(IMPORTANT_TOPIC)[:60], many=True).data,
         })
 
 

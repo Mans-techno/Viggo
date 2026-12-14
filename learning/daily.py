@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import ai, limits, onboarding
-from .models import Conversation, Message
+from .models import IMPORTANT_TOPIC, Conversation, Message
 
 DAILY_TASK_MODEL = "viggo:daily-task"  # пометка сообщения: как первую задачу, его не оценивают и не перегенерируют
 NOTIFY_TITLE = "Задача дня от Viggo"
@@ -99,7 +99,7 @@ def _ask_task(user, topic):
                "и без вступления.")
     facts = list(user.memory.values_list("text", flat=True))
     history = [{"role": "user", "content": request}]
-    text, _ = ai.ask_model(ai.build_system_prompt(user, facts, list(user.topics.all()[:60])), history)
+    text, _ = ai.ask_model(ai.build_system_prompt(user, facts, list(user.topics.filter(IMPORTANT_TOPIC)[:60])), history)
     if not text:
         return None
     limits.record(user, limits.estimate(request, text) + 1500)

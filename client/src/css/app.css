@@ -257,6 +257,15 @@ body { -webkit-user-select: none; user-select: none; }
 .limit-card b { font-weight: 600; }
 .limit-card p { color: var(--text-muted); font-size: var(--text-sm); }
 
+/* Прогресс: ничто не шире экрана — длинные темы обрезаются многоточием, а не сдвигают страницу вбок */
+#progress-body, #progress-body .set-card { min-width: 0; max-width: 100%; }
+#progress-body .set-card { grid-template-columns: minmax(0, 1fr); }
+#screen-progress .settings-body { overflow-x: hidden; }
+.topic-chips li { max-width: 100%; min-width: 0; }
+.topic-chips li span { min-width: 0; }
+.topic-chips li[hidden] { display: none; }
+.topic-more { justify-self: start; margin-top: var(--space-1); background: none; border: 0; color: var(--accent); font: inherit; font-size: var(--text-sm); padding: var(--space-1) 0; cursor: pointer; }
+
 /* Плагины */
 #plugin-list { display: grid; gap: var(--space-4); }
 .sql-tables { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); }
