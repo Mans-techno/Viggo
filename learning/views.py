@@ -234,7 +234,7 @@ def stream_answer(conv, user, user_msg, learned):
         if user.auto_memory and not payload["demo"]:
             try:
                 known = [t.name for t in user._topics]
-                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known), 25)
+                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known, getattr(user, "language", "ru") or "ru"), 25)
                 if found:
                     topic = await sync_to_async(record_topic)(user, found)
                     yield line({"type": "topic", "topic": TopicSerializer(topic).data})

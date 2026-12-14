@@ -139,11 +139,24 @@
     [['Получается', strong, 'chip-strong'], ['Изучаешь', learning, '']].forEach(function (g) {
       if (!g[1].length) return;
       c.appendChild(el('h3', 'topic-group', g[0]));
-      var ul = el('ul', 'topic-chips');
-      g[1].forEach(function (t) {
-        var li = el('li', g[2]); li.appendChild(el('span', null, t.name)); li.appendChild(forgetBtn(t, li)); ul.appendChild(li);
+      var ul = el('ul', 'topic-chips'), SHOW = 10;
+      g[1].forEach(function (t, n) {
+        var li = el('li', g[2]); li.title = t.name;
+        li.appendChild(el('span', null, t.name)); li.appendChild(forgetBtn(t, li));
+        if (n >= SHOW) li.hidden = true;
+        ul.appendChild(li);
       });
       c.appendChild(ul);
+      if (g[1].length > SHOW) {  // длинный список сворачиваем, чтобы экран не превращался в стену тем
+        var more = el('button', 'linklike topic-more', 'Показать все (' + g[1].length + ')'); more.type = 'button';
+        more.addEventListener('click', function () {
+          var open = more.dataset.open === '1';
+          Array.prototype.forEach.call(ul.children, function (li, n) { if (n >= SHOW) li.hidden = open; });
+          more.dataset.open = open ? '0' : '1';
+          more.textContent = open ? 'Показать все (' + g[1].length + ')' : 'Свернуть';
+        });
+        c.appendChild(more);
+      }
     });
     return c;
   }
