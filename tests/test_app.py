@@ -1148,3 +1148,40 @@ def test_memory_keeps_only_important(settings):
     assert remember(u, "Меня зовут Амир, мне сложно понять рекурсию")
     assert remember(u, "Дана строка чисел. Я учу программирование, напиши функцию sum(a, b)") == []
     assert remember(u, "def f(x):\n    return x * 2  # я учу Python") == []
+
+
+# ---------- Плагины-инструменты: поиск в интернете и вычисления ----------
+def test_web_plugin_adds_search_tool_and_falls_back(settings, monkeypatch):
+    import httpx
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        if not body.get("stream"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+        calls.append(body)
+        if body.get("tools") and len(calls) == 1:
+            return httpx.Response(400, json={"error": {"message": "tools not available"}})
+        return httpx.Response(200, content=sse(["Курс сегодня 【3†L1-L2】 такой."]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    events = read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Какой сейчас курс доллара?", "plugins": ["web", "code"]}))
+    done = next(e for e in events if e["type"] == "done")
+    assert calls[0]["tools"] == [{"type": "browser_search"}, {"type": "code_interpreter"}]
+    assert "tools" not in calls[1]  # провайдер не принял инструменты — ответили без них
+    assert "【" not in done["assistant_message"]["content"]
+    assert "Поиск в интернете" in calls[0]["messages"][0]["content"]
+    # без включённых плагинов инструментов нет
+    calls.clear()
+    read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "Что такое SQL?"}))
+    assert "tools" not in calls[0]
+
+
+def test_creator_answer_is_first_person():
+    from learning import ai
+    from accounts.models import User
+    p = ai.build_system_prompt(User(name="Амир"), [])
+    assert "«Меня создал" in p and "не «тебя создал»" in p

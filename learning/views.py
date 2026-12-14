@@ -226,7 +226,7 @@ def stream_answer(conv, user, user_msg, learned):
         yield line(start)
         parts, result = [], {}
         try:
-            async for piece in ai.astream_model(system, history, result, images=images):
+            async for piece in ai.astream_model(system, history, result, images=images, tools=plugins.tools_for(getattr(user, "_plugins", ()))):
                 parts.append(piece)
                 yield line({"type": "delta", "text": piece})
         except Exception:  # неожиданная ошибка посреди ответа — сохраняем то, что есть

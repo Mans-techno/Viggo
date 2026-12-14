@@ -34,8 +34,9 @@ def build_system_prompt(user, facts, topics=()):
         "Кто ты: тебя зовут Viggo, ты ИИ-наставник для учёбы. На вопрос «кто ты?» отвечай о себе: "
         "«Я Viggo — ИИ-наставник: помогаю разобраться в программировании, базах данных, математике и других "
         "предметах» и коротко предложи помощь. Создателя в этом ответе не упоминай.",
-        f"Только если спрашивают именно о создателе (кто тебя создал, кто автор, чья разработка), отвечай, что тебя "
-        f"создал {settings.VIGGO_CREATOR}, и коротко, тепло расскажи о нём своими словами, 2–4 предложения. "
+        f"Только если спрашивают именно о создателе (кто тебя создал, кто автор, чья разработка), отвечай от первого "
+        f"лица о себе, начиная словами «Меня создал {settings.VIGGO_CREATOR}» (не «тебя создал» — создали тебя, Viggo, "
+        "а не ученика), и коротко, тепло расскажи о нём своими словами, 2–4 предложения. "
         f"О нём известно только это: {settings.VIGGO_CREATOR_ABOUT} Больше ничего о нём не придумывай: "
         "ни возраст, ни адрес, ни контакты, ни ссылки, ни другие личные данные; если спрашивают то, чего нет в "
         "этом описании, скажи, что не знаешь. Не называй своим создателем OpenAI, Groq, Meta, "
@@ -237,13 +238,17 @@ def status(deep=False):
             item["available"] = available_models(p)[:12]
             item["other"] = other_models(p)
             item["vision"] = vision_probe(p)
+            item["tools"] = tools_probe(p)
         out.append(item)
     return out
 
 
+CITE_RE = re.compile(r"【[^】]{0,80}】")
+
+
 def clean_reply(text):
-    """Убирает скрытые рассуждения (<think>…</think>), которые выдают некоторые модели."""
-    return THINK_RE.sub("", text or "").strip()
+    """Убирает скрытые рассуждения (<think>…</think>) и служебные метки ссылок поиска 【…】."""
+    return CITE_RE.sub("", THINK_RE.sub("", text or "")).strip()
 
 
 # Сложные вопросы: здесь модели стоит подумать подольше
@@ -393,6 +398,32 @@ def vision_candidates():
 PROBE_IMAGE = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAApUlEQVR42u3csREAEAxAUZw9FPYfSWGSmEBF47zfp/AuaeWISNpXEAACBAgQIECAAAkQIECAAAECBEiAAN2qngyP1l55Z5/TBjkxQIAAAQIkQIAAAQIECBAgAQIECBAgQIAAARIgQIAAAQIECJAAAQIECBAgQIAECBAgQIAAAQIESIAAAQIECBCg/8o+u7VBgAABAgQIECABAgQIECBAgAAJEKBbLRxECbuTUzYwAAAAAElFTkSuQmCC")
 
 
+def tools_probe(p):
+    """Для /healthz: принимает ли модель встроенные инструменты (плагины «Поиск» и «Вычисления»)."""
+    out = []
+    for tool, q in (("code_interpreter", "Посчитай 1312*3333 кодом. Только число."), ("browser_search", "Какой сегодня день недели? Одно слово.")):
+        payload = build_payload(p["model"], [{"role": "user", "content": q}], [], stream=True)
+        payload["tools"] = [{"type": tool}]
+        payload["reasoning_effort"] = "medium"
+        try:
+            r = requests.post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=(5, 40), stream=True)
+            item = {"tool": tool, "http": r.status_code}
+            if r.ok:
+                text = ""
+                for raw in r.iter_lines(decode_unicode=True):
+                    if raw and raw.startswith("data: ") and raw[6:] != "[DONE]":
+                        ch = json.loads(raw[6:]).get("choices") or [{}]
+                        text += (ch[0].get("delta") or {}).get("content") or ""
+                item["answer"] = clean_reply(text)[:60]
+            else:
+                item["error"] = _provider_message(r.text)
+            r.close()
+        except (requests.RequestException, ValueError) as e:
+            item = {"tool": tool, "http": type(e).__name__}
+        out.append(item)
+    return out
+
+
 def vision_probe(p):
     """Для /healthz: видит ли модель картинку (красный квадрат). Без текста учеников и ключей."""
     out = []
@@ -424,7 +455,7 @@ def with_images(messages, images):
     return messages[:-1] + [{"role": "user", "content": parts}]
 
 
-async def astream_model(system_prompt, history, result, images=None):
+async def astream_model(system_prompt, history, result, images=None, tools=None):
     """Асинхронно отдаёт ответ модели по кусочкам.
 
     Пока один ученик ждёт ответа, тот же сервер обслуживает остальных: ожидание модели
@@ -446,7 +477,7 @@ async def astream_model(system_prompt, history, result, images=None):
         sent, model = False, p["model"]
         try:
             model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
-            strip_reasoning = switched = False
+            strip_reasoning = switched = no_tools = False
             while True:
                 if vision:
                     use_model, messages = vision_models[0], with_images(base_messages, images)
@@ -456,12 +487,20 @@ async def astream_model(system_prompt, history, result, images=None):
                 else:
                     use_model, messages = model, base_messages
                 payload = build_payload(use_model, messages, history, stream=True)
+                if tools and not vision and not no_tools and "gpt-oss" in use_model:
+                    # Плагины-инструменты: поиск в интернете и вычисления выполняет сам провайдер (Groq)
+                    payload["tools"] = tools
+                    payload["reasoning_effort"] = "medium"  # с инструментами модели нужно подумать
                 if strip_reasoning:  # провайдер не знает параметров рассуждения
                     payload.pop("reasoning_effort", None)
                     payload.pop("include_reasoning", None)
                 async with client.stream("POST", p["base"] + "/chat/completions", json=payload, headers=_headers(p)) as r:
                     if r.status_code >= 400:
                         body = (await r.aread()).decode("utf-8", "replace")
+                        if "tools" in payload and r.status_code in (400, 404, 422) and not no_tools:
+                            log.warning("Инструменты не приняты: HTTP %s %s", r.status_code, _provider_message(body))
+                            no_tools = True  # отвечаем без плагинов, но отвечаем
+                            continue
                         if vision and r.status_code == 400 and "reasoning" in body and not strip_reasoning:
                             strip_reasoning = True  # модель со зрением не знает параметров рассуждения
                             continue

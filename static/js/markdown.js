@@ -160,7 +160,7 @@
 
   function render(target, text) {
     target.textContent = '';  // повторный вызов (печать по мере ответа) перерисовывает, а не дописывает
-    var src = mathDelims(String(text || '').replace(/\r\n?/g, '\n')).split('\n');
+    var src = mathDelims(String(text || '').replace(/\r\n?/g, '\n').replace(/【[^】\n]{0,80}】/g, '')).split('\n');
     var i = 0, para = [];
     function flush() { if (para.length) { var p = el('p'); lines(p, para); target.appendChild(p); para = []; } }
 
