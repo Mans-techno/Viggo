@@ -646,7 +646,7 @@ def test_topics_respect_auto_memory_and_clear(settings, monkeypatch):
         calls.append(bool(body.get("stream")))
         if body.get("stream"):
             return httpx.Response(200, content=sse(["Ответ"]))
-        return httpx.Response(200, json={"choices": [{"message": {"content": '{"topic": "Дроби", "subject": "math", "signal": "asked", "mistake": ""}'}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"topic": "Дроби", "subject": "math", "signal": "mistake", "mistake": "сложил знаменатели"}'}}]})
 
     mock_stream(monkeypatch, handler)
     c = client(); register(c)
@@ -1124,3 +1124,27 @@ def test_owner_has_no_limits(settings):
 
 def conv_messages(c, cid):
     return len(c.get(f"/api/conversations/{cid}/messages/").json()["messages"])
+
+
+# ---------- Память: только важное ----------
+def test_memory_keeps_only_important(settings):
+    from accounts.models import User
+    from learning.models import TopicProgress
+    from learning.views import record_topic, remember
+    c = client(); register(c)
+    u = User.objects.get(email="amir@example.com")
+    # разовый вопрос не попадает в прогресс и подсказку
+    record_topic(u, {"topic": "Массивы", "subject": "programming", "signal": "asked", "mistake": ""})
+    assert c.get("/api/topics/").json()["topics"] == []
+    # ошибка — важно, запоминаем сразу
+    record_topic(u, {"topic": "Рекурсия", "subject": "programming", "signal": "mistake", "mistake": "нет базового случая"})
+    # тема, о которой спрашивают третий раз, тоже становится важной
+    for _ in range(2):
+        record_topic(u, {"topic": "Массивы", "subject": "programming", "signal": "asked", "mistake": ""})
+    names = sorted(t["name"] for t in c.get("/api/topics/").json()["topics"])
+    assert names == ["Массивы", "Рекурсия"]
+    assert TopicProgress.objects.filter(user=u).count() == 2
+    # о себе — запоминаем; условие задачи и код — нет
+    assert remember(u, "Меня зовут Амир, мне сложно понять рекурсию")
+    assert remember(u, "Дана строка чисел. Я учу программирование, напиши функцию sum(a, b)") == []
+    assert remember(u, "def f(x):\n    return x * 2  # я учу Python") == []
