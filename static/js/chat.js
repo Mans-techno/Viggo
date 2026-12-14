@@ -529,6 +529,12 @@
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   function pref(k, d) { return window.ViggoPrefs ? window.ViggoPrefs.get(k) : d; }
   input.addEventListener('input', autosize);
+  // Плагин просит Viggo разобрать результат: текст попадает в поле ввода, ученик сам решает, отправлять ли
+  document.addEventListener('viggo:ask', function (e) {
+    if (!e.detail || !e.detail.text) return;
+    input.value = e.detail.text; autosize(); input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) { /* не все поля умеют */ }
+  });
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && canHover && pref('enterSend', true)) { e.preventDefault(); send(); }
   });

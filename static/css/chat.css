@@ -297,3 +297,5 @@ span.md-math-block { display: block; }
 .md-result .md-null { color: var(--text-faint); font-style: italic; }
 .md-result-note { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
 .md-result.is-error .md-result-note { color: var(--danger); font-size: var(--text-sm); }
+.md-ask { justify-self: start; min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none; color: var(--text); font: 600 var(--text-xs)/1 var(--font-body); cursor: pointer; }
+.md-ask:hover { border-color: var(--border-strong); }
