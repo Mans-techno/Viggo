@@ -601,6 +601,16 @@ def is_owner(user):
     return bool(user.is_authenticated and (user.is_staff or (user.email or "").lower() in settings.VIGGO_OWNER_EMAILS))
 
 
+class OwnerStatsView(SecureAPIView):
+    """Сколько людей пользуется Viggo. Только числа и только для владельца."""
+
+    def get(self, request):
+        if not is_owner(request.user):
+            return Response({"error": "Нет доступа"}, status=403)
+        from . import stats
+        return Response(stats.summary())
+
+
 class TrainingStatsView(SecureAPIView):
     """Сколько оценённых ответов набралось. Только для владельца Viggo."""
 

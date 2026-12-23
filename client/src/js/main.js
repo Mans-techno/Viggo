@@ -313,7 +313,7 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', plugins: 'Плагины', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения', stats: 'Статистика' };
   var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
@@ -323,6 +323,7 @@
     if (!currentSection) loadMiniStats();
     if (currentSection === 'app') checkUpdate();
     if (currentSection === 'train') loadTraining();
+    if (currentSection === 'stats') loadStats();
     if (currentSection === 'limits') window.ViggoLimits.load();
     Object.keys(SECTIONS).forEach(function (k) { $('sec-' + k).hidden = k !== currentSection; });
     $('settings-title').textContent = currentSection ? SECTIONS[currentSection] : 'Настройки';
@@ -422,34 +423,17 @@
     mark();
   });
 
-  // Плагины: переключатель на каждый, у SQL-песочницы — список учебных таблиц и сброс базы
-  (function () {
-    var list = $('plugin-list'), Plugins = window.ViggoPlugins, Box = window.ViggoSqlBox;
-    if (!list || !Plugins) return;
-    Plugins.list.forEach(function (p) {
-      var card = document.createElement('div'); card.className = 'set-card';
-      var label = document.createElement('label'); label.className = 'switch-row';
-      var text = document.createElement('span');
-      var name = document.createElement('strong'); name.textContent = p.name;
-      text.appendChild(name); text.appendChild(document.createTextNode(p.about));
-      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'switch';
-      cb.checked = Plugins.enabled(p.id);
-      cb.addEventListener('change', function () {
-        Plugins.set(p.id, cb.checked);
-        Viggo.toast(cb.checked ? p.name + ' включена' : p.name + ' выключена', 'success');
+  // Статистика: только числа, видит только владелец Viggo
+  function loadStats() {
+    $('st-note').textContent = 'Считаю…';
+    Viggo.get('/api/owner/stats/').then(function (r) {
+      if (!r.ok) { $('st-note').textContent = r.data.error || 'Не получилось загрузить'; return; }
+      ['users', 'new_week', 'new_day', 'asked', 'active_week', 'active_day', 'questions', 'questions_week'].forEach(function (k) {
+        $('st-' + k.replace('_', '-')).textContent = r.data[k];
       });
-      label.appendChild(text); label.appendChild(cb); card.appendChild(label); list.appendChild(card);
+      $('st-note').textContent = 'Твой аккаунт тоже считается. Вопросы из удалённых чатов не учитываются.';
     });
-    if (Box) {
-      Box.tables.forEach(function (t) {
-        var li = document.createElement('li');
-        var code = document.createElement('code'); code.textContent = t.name + '(' + t.cols + ')';
-        li.appendChild(code); li.appendChild(document.createTextNode(' — ' + t.about));
-        $('sql-tables').appendChild(li);
-      });
-      $('sql-reset').addEventListener('click', function () { Box.reset(); Viggo.toast('Учебная база сброшена', 'success'); });
-    }
-  })();
+  }
 
   // Данные для обучения своей модели: видит только владелец Viggo
   function loadTraining() {

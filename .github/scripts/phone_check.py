@@ -82,11 +82,10 @@ def main(apk):
         print(("ok   " if ok else "FAIL ") + name + (f" — {detail}" if detail else ""))
 
     info = page.js("({ua: navigator.userAgent, plugins: window.ViggoPlugins && ViggoPlugins.active(),"
-                   " box: !!window.ViggoSqlBox, section: !!document.getElementById('sec-plugins'),"
-                   " switches: document.querySelectorAll('#plugin-list .switch').length})")
+                   " box: !!window.ViggoSqlBox, section: !!document.getElementById('sec-plugins')})")
     check("WebView", True, info["ua"])
     check("Плагины подключены, SQL-песочница включена по умолчанию", info["plugins"] == ["sql"] and info["box"], str(info["plugins"]))
-    check("Экран «Плагины» есть в настройках", info["section"] and info["switches"] == 1, f"переключателей: {info['switches']}")
+    check("Экрана «Плагины» в настройках нет", not info["section"])
 
     r = page.js("ViggoSqlBox.run(\"SELECT d.name, COUNT(e.id) AS people FROM departments d "
                 "LEFT JOIN employees e ON e.department_id = d.id GROUP BY d.id ORDER BY people DESC\")")
@@ -112,18 +111,6 @@ def main(apk):
     shot("2-run")
     check("Кнопка «Запустить» показывает таблицу результата", out.get("button") and out.get("rows") == 5, out.get("text", ""))
     check("Кнопка «Спросить Viggo» под результатом", out.get("ask"))
-
-    page.js("""(function () {
-      var b = document.getElementById('phone-check'); if (b) b.remove();
-      document.querySelectorAll('[id^="screen-"]').forEach(function (s) { s.hidden = s.id !== 'screen-settings'; });
-      var st = document.getElementById('screen-settings'); st.hidden = false; st.style.display = '';
-      document.getElementById('settings-menu').hidden = true;
-      document.querySelectorAll('.set-section').forEach(function (s) { s.hidden = s.id !== 'sec-plugins'; });
-      document.getElementById('settings-title').textContent = 'Плагины';
-      return true;
-    })()""")
-    time.sleep(1)
-    shot("3-plugins")
 
     (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     if not all(v["ok"] for v in results.values()):

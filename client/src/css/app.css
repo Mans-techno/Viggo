@@ -266,7 +266,4 @@ body { -webkit-user-select: none; user-select: none; }
 .topic-chips li[hidden] { display: none; }
 .topic-more { justify-self: start; margin-top: var(--space-1); background: none; border: 0; color: var(--accent); font: inherit; font-size: var(--text-sm); padding: var(--space-1) 0; cursor: pointer; }
 
-/* Плагины */
-#plugin-list { display: grid; gap: var(--space-4); }
-.sql-tables { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); }
-.sql-tables code { color: var(--text); font: 13px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.train-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }

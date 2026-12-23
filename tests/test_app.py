@@ -1185,3 +1185,17 @@ def test_creator_answer_is_first_person():
     from accounts.models import User
     p = ai.build_system_prompt(User(name="Амир"), [])
     assert "«Меня создал" in p and "не «тебя создал»" in p
+
+
+def test_owner_stats_are_numbers_and_owner_only(settings):
+    settings.VIGGO_OWNER_EMAILS = {"boss@example.com"}
+    c = client(); register(c)
+    make_dialog()
+    assert c.get("/api/owner/stats/").status_code == 403
+    assert Client().get("/api/owner/stats/").status_code in (401, 403)
+    boss = client(); register(boss, "boss@example.com", "Босс")
+    st = boss.get("/api/owner/stats/").json()
+    assert all(isinstance(v, int) for v in st.values())
+    assert st["users"] == st["new_week"] == 2
+    assert st["asked"] == st["active_day"] == st["active_week"] == 1
+    assert st["questions"] == st["questions_week"] == 2
