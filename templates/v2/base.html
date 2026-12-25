@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/components.css' %}">
+<link rel="stylesheet" href="{% static 'css/winter.css' %}">
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -24,5 +25,6 @@
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script src="{% static 'js/ui.js' %}"></script>
 {% block scripts %}{% endblock %}
+<script src="{% static 'js/winter.js' %}"></script>
 </body>
 </html>
