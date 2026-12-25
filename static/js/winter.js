@@ -1,5 +1,7 @@
 /* Новогодний снег: падает на фоне и понемногу ложится на поле ввода.
    В открытом диалоге снега нет, чтобы не мешал читать; на новом диалоге он снова идёт.
+   Со снегом можно играть: курсор или палец разгоняет снежинки и смахивает сугроб,
+   нажатие на пустое место подбрасывает горсть снега.
    Работает сам с 15 декабря по 15 января. Когда движение отключено
    (в системе или в «Внешнем виде»), снег не падает — остаётся только сугроб. */
 (function () {
@@ -22,6 +24,7 @@
   var area = document.getElementById('main');
   var thread = document.getElementById('thread');
   var width = 0, height = 0, flakes = [], pile = [], raf = 0, last = 0, off = false, offTimer = 0;
+  var powder = [], hand = null;   // снежная пыль и движение курсора/пальца
 
   function still() { return calm.matches || root.dataset.motion === 'less'; }
 
@@ -52,7 +55,7 @@
     return {
       x: r.left + Math.random() * r.width, y: anywhere ? Math.random() * height : -6,
       r: 0.8 + near * 1.9, v: 26 + near * 44, a: near < .4 ? 0 : near < .75 ? 1 : 2,
-      sway: 6 + Math.random() * 12, phase: Math.random() * 6.28
+      sway: 6 + Math.random() * 12, phase: Math.random() * 6.28, ix: 0, iy: 0
     };
   }
 
@@ -83,6 +86,74 @@
     }
   }
 
+  // ---------- Игра со снегом ----------
+  function puff(x, y, vx, vy) {
+    if (powder.length < 140) powder.push({ x: x, y: y, vx: vx, vy: vy, r: .8 + Math.random() * 1.5, life: 1 });
+  }
+
+  function clamp(v, m) { return Math.max(-m, Math.min(m, v)); }
+
+  function move(x, y) {
+    if (!raf || off) return;
+    var t = performance.now(), prev = hand;
+    if (!prev || t - prev.t > 120) { hand = { x: x, y: y, vx: 0, vy: 0, t: t }; return; }
+    var dt = Math.max(8, t - prev.t) / 1000;
+    hand = { x: x, y: y, vx: clamp((x - prev.x) / dt, 900), vy: clamp((y - prev.y) / dt, 900), t: t };
+    sweep(prev, hand);
+  }
+
+  // Рука прошла по сугробу: снег слетает, потом нападает новый
+  function sweep(a, b) {
+    var l = ledge();
+    if (!l || Math.max(a.y, b.y) < l.top - 16 || Math.min(a.y, b.y) > l.top + 8) return;
+    var from = Math.min(a.x, b.x) - l.left - 14, to = Math.max(a.x, b.x) - l.left + 14;
+    for (var i = Math.max(0, Math.ceil(from / STEP)); i <= Math.min(pile.length - 1, Math.floor(to / STEP)); i++) {
+      if (pile[i] < .4) continue;
+      var x = i * STEP;
+      if (Math.random() < pile[i] / 9) {
+        puff(l.left + x, edgeY(l, x) - pile[i], b.vx * .25 + (Math.random() - .5) * 90, -40 - Math.random() * 110);
+      }
+      pile[i] *= .25;
+    }
+  }
+
+  function burst(x, y) {
+    if (!raf || off) return;
+    for (var i = 0; i < 18; i++) {
+      var a = Math.random() * 6.2832, v = 40 + Math.random() * 130;
+      puff(x, y, Math.cos(a) * v, Math.sin(a) * v - 60);
+    }
+  }
+
+  // Снежинки рядом с рукой уносит в сторону движения
+  function blow(f, dt) {
+    if (hand) {
+      var dx = f.x - hand.x, dy = f.y - hand.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 110) {
+        var k = 1 - d / 110;
+        f.ix = clamp(f.ix + (hand.vx * 1.6 + dx / (d + 1) * 260) * k * dt, 260);
+        f.iy = clamp(f.iy + (hand.vy * 1.6 + dy / (d + 1) * 260) * k * dt, 260);
+      }
+    }
+    var slow = Math.exp(-1.8 * dt);
+    f.ix *= slow; f.iy *= slow;
+  }
+
+  function drawPowder(dt, rgb, alpha) {
+    var keep = [];
+    for (var i = 0; i < powder.length; i++) {
+      var p = powder[i];
+      p.life -= dt * .8;
+      if (p.life <= 0) continue;
+      p.vx *= Math.exp(-1.5 * dt); p.vy += 170 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      ctx.fillStyle = 'rgba(' + rgb + ',' + (alpha * Math.min(1, p.life * 1.6)).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill();
+      keep.push(p);
+    }
+    powder = keep;
+  }
+
   function drawPile(l) {
     var n = pile.length, i, x;
     ctx.beginPath();
@@ -101,15 +172,17 @@
     if (moving) {
       for (i = 0; i < flakes.length; i++) {
         f = flakes[i];
-        f.y += f.v * dt; f.phase += dt * .9; f.x += Math.cos(f.phase) * f.sway * dt;
+        blow(f, dt);
+        var before = f.y;
+        f.y += (f.v + f.iy) * dt; f.phase += dt * .9; f.x += (Math.cos(f.phase) * f.sway + f.ix) * dt;
         if (l) {
           x = f.x - l.left;
           if (x >= 0 && x <= l.width) {
             var top = edgeY(l, x) - (pile[Math.round(x / STEP)] || 0);
-            if (f.y >= top && f.y - f.v * dt <= top + 4) { land(x, f.r); flakes[i] = make(false); continue; }
+            if (f.y >= top && before <= top + 4) { land(x, f.r); flakes[i] = make(false); continue; }
           }
         }
-        if (f.y > height + 6) flakes[i] = make(false);
+        if (f.y > height + 6 || f.x < -30 || f.x > width + 30) flakes[i] = make(false);
       }
       for (var layer = 0; layer < 3; layer++) {
         ctx.fillStyle = 'rgba(' + rgb + ',' + alpha[layer] + ')';
@@ -120,6 +193,8 @@
         }
         ctx.fill();
       }
+      drawPowder(dt, rgb, light ? .8 : .85);
+      if (hand && performance.now() - hand.t > 120) hand = null;
     }
     if (l) {
       if (!moving) for (i = 0; i < pile.length; i++) pile[i] = limit(i, pile.length) * .8;
@@ -143,7 +218,7 @@
     off = hide;
     canvas.classList.toggle('is-off', off);
     clearTimeout(offTimer);
-    if (off) offTimer = setTimeout(function () { cancelAnimationFrame(raf); raf = 0; pile = []; ctx.clearRect(0, 0, width, height); }, 700);
+    if (off) offTimer = setTimeout(function () { cancelAnimationFrame(raf); raf = 0; pile = []; powder = []; ctx.clearRect(0, 0, width, height); }, 700);
     else start();
   }
 
@@ -155,6 +230,13 @@
     raf = requestAnimationFrame(tick);
   }
 
+  // Только слушаем: клики, ввод и прокрутка работают как обычно
+  window.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') move(e.clientX, e.clientY); }, { passive: true });
+  window.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) move(t.clientX, t.clientY); }, { passive: true });
+  window.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a, button, input, textarea, select, label, summary, dialog, form, .side, .panel, .scrim')) return;
+    burst(e.clientX, e.clientY);
+  });
   window.addEventListener('resize', function () { resize(); if (!raf) start(); });
   document.addEventListener('visibilitychange', start);
   if (calm.addEventListener) calm.addEventListener('change', start);
