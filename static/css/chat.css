@@ -18,9 +18,9 @@
 .side-search svg { width: 16px; height: 16px; flex: 0 0 16px; }
 .side-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-sm); outline: none; }
 .conv-list { flex: 1; overflow-y: auto; list-style: none; margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); display: flex; flex-direction: column; gap: 2px; overscroll-behavior: contain; }
-/* Список листается, но полосы прокрутки не видно */
-.conv-list { scrollbar-width: none; }
-.conv-list::-webkit-scrollbar { display: none; }
+/* Всё в чате листается, но полос прокрутки не видно */
+.conv-list, .scroll, .panel, .composer-box textarea { scrollbar-width: none; }
+.conv-list::-webkit-scrollbar, .scroll::-webkit-scrollbar, .panel::-webkit-scrollbar, .composer-box textarea::-webkit-scrollbar { display: none; }
 .conv-group { padding: var(--space-4) var(--space-3) var(--space-1); color: var(--text-faint); font-size: var(--text-xs); font-weight: 600; }
 .conv { position: relative; display: flex; align-items: center; border-radius: var(--radius-sm); }
 .conv .open {

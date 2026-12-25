@@ -1,7 +1,7 @@
-/* Главная страница */
-.hero { position: relative; overflow: hidden; padding: var(--space-20) 0 var(--space-24); }
+/* Главная страница. Первый блок заходит под прозрачную шапку (69px), чтобы свечение не обрывалось под ней */
+.hero { position: relative; overflow: hidden; margin-top: -69px; padding: calc(var(--space-20) + 69px) 0 var(--space-24); }
 .hero::before {
-  content: ""; position: absolute; top: -280px; right: -200px; width: 820px; height: 820px;
+  content: ""; position: absolute; top: -211px; right: -200px; width: 820px; height: 820px;
   background: var(--glow); pointer-events: none;
 }
 .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: var(--space-16); align-items: center; }
@@ -142,7 +142,7 @@
 }
 @media (max-width: 640px) {
   .container { padding-inline: var(--space-5); }
-  .hero { padding: var(--space-10) 0 var(--space-16); }
+  .hero { padding: calc(var(--space-10) + 69px) 0 var(--space-16); }
   .hero-cta .btn { flex: 1 1 100%; }
   .demo { min-height: 440px; border-radius: var(--radius-lg); padding: var(--space-4); }
   .section, .cta-final { padding: var(--space-16) 0; }

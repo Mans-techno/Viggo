@@ -1,4 +1,5 @@
 /* Новогодний снег: падает на фоне и понемногу ложится на поле ввода.
+   В открытом диалоге снега нет, чтобы не мешал читать; на новом диалоге он снова идёт.
    Работает сам с 15 декабря по 15 января. Когда движение отключено
    (в системе или в «Внешнем виде»), снег не падает — остаётся только сугроб. */
 (function () {
@@ -19,9 +20,15 @@
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   var box = document.getElementById('composer');
   var area = document.getElementById('main');
-  var width = 0, height = 0, flakes = [], pile = [], raf = 0, last = 0;
+  var thread = document.getElementById('thread');
+  var width = 0, height = 0, flakes = [], pile = [], raf = 0, last = 0, off = false, offTimer = 0;
 
   function still() { return calm.matches || root.dataset.motion === 'less'; }
+
+  // На экране чат, и в нём уже есть переписка (не приветствие)
+  function talking() {
+    return !!(thread && box && box.offsetWidth && !thread.querySelector('.welcome, .onboard'));
+  }
 
   // Предел сугроба: неровный, к краям сходит на нет
   function limit(i, n) {
@@ -129,9 +136,20 @@
     draw(dt);
   }
 
+  // Диалог начался — снег плавно гаснет и останавливается; новый диалог — идёт заново
+  function sync() {
+    var hide = talking();
+    if (hide === off) { if (!raf && !off) start(); return; }
+    off = hide;
+    canvas.classList.toggle('is-off', off);
+    clearTimeout(offTimer);
+    if (off) offTimer = setTimeout(function () { cancelAnimationFrame(raf); raf = 0; pile = []; ctx.clearRect(0, 0, width, height); }, 700);
+    else start();
+  }
+
   function start() {
     cancelAnimationFrame(raf); raf = 0;
-    if (document.hidden) return;
+    if (document.hidden || off) return;
     if (still()) { draw(0); return; }
     last = performance.now();
     raf = requestAnimationFrame(tick);
@@ -143,9 +161,12 @@
   new MutationObserver(start).observe(root, { attributes: true, attributeFilter: ['data-motion', 'data-theme'] });
   // Без анимации сугроб перерисовываем, только когда поле ввода меняет размер или место
   if (box && window.ResizeObserver) {
-    var watch = new ResizeObserver(function () { if (!raf) start(); });
+    var watch = new ResizeObserver(sync);
     watch.observe(box); if (area) watch.observe(area);
   }
+  if (thread) new MutationObserver(sync).observe(thread, { childList: true });
   resize();
+  off = talking();
+  canvas.classList.toggle('is-off', off);
   start();
 })();

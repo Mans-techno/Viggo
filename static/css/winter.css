@@ -1,2 +1,3 @@
 /* Новогодний снег. Холст лежит под интерфейсом: текст поверх снега остаётся чётким. */
-.winter-snow { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.winter-snow { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; transition: opacity .6s ease; }
+.winter-snow.is-off { opacity: 0; }
