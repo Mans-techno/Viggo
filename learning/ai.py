@@ -11,6 +11,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from . import language
 from .plugins import prompt_lines as plugin_prompt_lines
 
 log = logging.getLogger("viggo.ai")
@@ -24,10 +25,10 @@ STYLES = {
     "short": "отвечай кратко, без лишнего",
     "detailed": "объясняй подробно, с примерами и аналогиями",
 }
-LANGS = {"ru": "русском", "en": "английском", "tg": "таджикском"}
 
 
-def build_system_prompt(user, facts, topics=()):
+def build_system_prompt(user, facts, topics=(), lang=None):
+    """lang — язык ответа (language.reply_language); без него — язык из настроек ученика."""
     lines = [
         "Ты Viggo — ИИ-наставник. Помогаешь учиться: программированию, базам данных, математике, "
         "физике, языкам и другим предметам. Объясняешь понятно, точно и без воды.",
@@ -62,7 +63,6 @@ def build_system_prompt(user, facts, topics=()):
         "Не делай этого в коротких ответах на простые вопросы.",
         f"Ученика зовут {user.name}. Уровень: {LEVELS.get(user.level, 'начинающий')}.",
         f"Стиль: {STYLES.get(user.answer_style, STYLES['steps'])}.",
-        f"Отвечай на {LANGS.get(user.language, 'русском')} языке, если ученик сам не пишет на другом.",
     ]
     if user.goals:
         lines.append(f"Цели ученика: {user.goals[:300]}.")
@@ -71,6 +71,7 @@ def build_system_prompt(user, facts, topics=()):
                      + "\n- ".join(f[:200] for f in facts[:MAX_FACTS]))
     lines += topic_lines(topics)
     lines += plugin_prompt_lines(getattr(user, "_plugins", ()))
+    lines.append(language.rule(lang or user.language or "ru"))  # последним: ближе к вопросу — модель точнее слушается
     return "\n".join(lines)
 
 
@@ -453,6 +454,57 @@ def with_images(messages, images):
     parts = [{"type": "text", "text": last["content"] or "Что на фото?"}]
     parts += [{"type": "image_url", "image_url": {"url": url}} for url in images]
     return messages[:-1] + [{"role": "user", "content": parts}]
+
+
+CHECK_AFTER = 160  # столько символов ответа придерживаем, чтобы проверить язык
+
+
+def ask_in_language(system_prompt, history, lang):
+    """ask_model с напоминанием о языке; если ответ явно на другом языке — один повтор."""
+    text, model = ask_model(system_prompt, language.with_note(history, lang))
+    if text and language.can_check(history, lang) and language.is_wrong(text[:600], lang):
+        log.info("Ответ не на том языке (%s), повторяем", lang)
+        again, model2 = ask_model(system_prompt, language.with_note(history, lang, strict=True))
+        if again:
+            return again, model2
+    return text, model
+
+
+async def astream_in_language(system_prompt, history, result, lang, images=None, tools=None):
+    """astream_model, но начало ответа сперва проверяется: если модель сбилась на другой язык,
+    запрос повторяется один раз, и ученик видит только правильный ответ."""
+    check, first = language.can_check(history, lang), ""
+    for attempt in (0, 1):
+        got, held, passed, wrong = {}, "", not check or attempt == 1, False
+        stream = astream_model(system_prompt, language.with_note(history, lang, strict=attempt == 1), got,
+                               images=images, tools=tools)
+        try:
+            async for piece in stream:
+                if passed:
+                    yield piece
+                    continue
+                held += piece
+                if len(held) >= CHECK_AFTER:
+                    if language.is_wrong(held, lang):
+                        wrong = True
+                        break
+                    passed = True
+                    yield held
+        finally:
+            await stream.aclose()
+        if not passed and not wrong and held:  # короткий ответ закончился раньше проверки
+            wrong = language.is_wrong(held, lang)
+            if not wrong:
+                yield held
+        if attempt == 1 and not got.get("model") and first:  # повтор не удался: лучше начало первого ответа, чем ничего
+            yield first
+            result["cut"] = True
+            return
+        if not wrong:
+            result.update(got)
+            return
+        first = held
+        log.info("Ответ не на том языке (%s), повторяем", lang)
 
 
 async def astream_model(system_prompt, history, result, images=None, tools=None):

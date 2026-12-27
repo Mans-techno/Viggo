@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, daily, limits, onboarding, plugins, subjects
+from . import ai, daily, language, limits, onboarding, plugins, subjects
 from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -200,7 +200,8 @@ def stream_answer(conv, user, user_msg, learned):
     клиент всё равно получит те же строки разом в конце.
     """
     facts, history = context_for(conv, user)
-    system = ai.build_system_prompt(user, facts, user._topics)
+    lang = language.reply_language(history, user.language)
+    system = ai.build_system_prompt(user, facts, user._topics, lang)
     images = image_urls(user_msg)
     start = {"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned}  # БД — до асинхронной части
 
@@ -226,7 +227,7 @@ def stream_answer(conv, user, user_msg, learned):
         yield line(start)
         parts, result = [], {}
         try:
-            async for piece in ai.astream_model(system, history, result, images=images, tools=plugins.tools_for(getattr(user, "_plugins", ()))):
+            async for piece in ai.astream_in_language(system, history, result, lang, images=images, tools=plugins.tools_for(getattr(user, "_plugins", ()))):
                 parts.append(piece)
                 yield line({"type": "delta", "text": piece})
         except Exception:  # неожиданная ошибка посреди ответа — сохраняем то, что есть
@@ -253,7 +254,8 @@ def stream_answer(conv, user, user_msg, learned):
 def answer_for(conv, user):
     """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
     facts, history = context_for(conv, user)
-    reply, model_id = ai.ask_model(ai.build_system_prompt(user, facts, user._topics), history)
+    lang = language.reply_language(history, user.language)
+    reply, model_id = ai.ask_in_language(ai.build_system_prompt(user, facts, user._topics, lang), history, lang)
     demo = reply is None
     if demo:
         reply = ai.demo_reply(user, facts)

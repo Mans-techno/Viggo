@@ -254,7 +254,8 @@ def test_demo_replies_are_not_sent_to_model(settings, monkeypatch):
     assert d["demo"] is False and d["assistant_message"]["content"] == "Ответ модели"
     assert sent["url"] == "https://api.example.com/v1/chat/completions"
     contents = [m["content"] for m in sent["messages"][1:]]
-    assert contents == ["Первый вопрос", "Второй вопрос"]  # демо-ответа в контексте нет
+    # демо-ответа в контексте нет; к последнему вопросу добавлено напоминание о языке
+    assert contents == ["Первый вопрос", "Второй вопрос\n\n(Ответь на русском языке.)"]
 
 
 def test_fallback_provider_used_when_primary_fails(settings, monkeypatch):
