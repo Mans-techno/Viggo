@@ -49,8 +49,9 @@
 
 /* Секции */
 .section { padding: var(--space-24) 0; border-top: 1px solid var(--border); }
-.section-head { display: grid; gap: var(--space-3); margin-bottom: var(--space-12); max-width: 640px; }
+.section-head { display: grid; gap: var(--space-3); margin-bottom: var(--space-12); }
 .section-head p { font-size: var(--text-lg); }
+.section-head p, .cta-inner p, .safety p { max-width: none; text-wrap: pretty; } /* одна строка, пока хватает места */
 
 /* Возможности: одна сетка с внутренними линиями вместо отдельных карточек */
 .features {
@@ -102,7 +103,7 @@
 .safety li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: var(--space-4); align-content: start; }
 .safety svg { grid-row: span 2; width: 26px; height: 26px; color: var(--accent); }
 .safety h3 { margin-bottom: var(--space-2); font-size: 1.35rem; line-height: 26px; }
-.safety p { max-width: 46ch; color: var(--text-muted); font-size: var(--text-md); }
+.safety p { color: var(--text-muted); font-size: var(--text-md); }
 .safe-link { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; margin: var(--space-8) 0 0 42px; color: var(--text); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
 .safe-link:hover { color: var(--accent); }
 
