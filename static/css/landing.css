@@ -152,8 +152,12 @@
   .feature h3 { margin: 0 0 var(--space-1); }
   .subject.is-wide { grid-column: auto; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
-  .footer-grid nav:last-child { grid-column: 1 / -1; }
+  /* Информация: два столбца на одной сетке с колонками выше */
+  .footer-info { grid-column: 1 / -1; }
+  .footer-info ul { grid-template: repeat(2, auto) / minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; column-gap: var(--space-10); }
+  .footer-info a { white-space: nowrap; }
 }
+@media (max-width: 350px) { .footer-info ul { grid-template-columns: auto 1fr; column-gap: var(--space-5); } }
 @media (prefers-reduced-motion: reduce) {
   .js-reveal .reveal { opacity: 1; transform: none; }
 }
