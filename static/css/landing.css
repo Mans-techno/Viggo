@@ -146,7 +146,7 @@
   .section-head { margin-bottom: var(--space-8); }
   .features, .subjects, .steps, .safety { grid-template-columns: minmax(0, 1fr); }
   .safety { row-gap: var(--space-8); }
-  .safe-link { margin-top: var(--space-5); }
+  .safe-link { display: none; } /* на телефоне политика есть в подвале */
   .feature { padding: var(--space-5); display: grid; grid-template-columns: 44px 1fr; column-gap: var(--space-4); }
   .feature-icon { grid-row: span 2; }
   .feature h3 { margin: 0 0 var(--space-1); }
@@ -157,7 +157,8 @@
   .footer-info ul { grid-template: repeat(2, auto) / minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; column-gap: var(--space-10); }
   .footer-info a { white-space: nowrap; }
 }
-@media (max-width: 350px) { .footer-info ul { grid-template-columns: auto 1fr; column-gap: var(--space-5); } }
+/* По-русски «Условия использования» длиннее половины экрана: второй столбец прижимаем к правому краю */
+@media (max-width: 440px) { .footer-info:lang(ru) li:nth-child(n+3) { justify-self: end; } }
 @media (prefers-reduced-motion: reduce) {
   .js-reveal .reveal { opacity: 1; transform: none; }
 }
