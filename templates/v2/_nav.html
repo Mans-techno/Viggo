@@ -1,28 +1,33 @@
-{% load static %}
+{% load static i18n_site %}
 <header class="nav" id="top">
   <div class="container nav-row">
-    <a class="brand" href="/" aria-label="Viggo — на главную"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
+    <a class="brand" href="/" aria-label="{% t %}Viggo — на главную{% endt %}"><img src="{% static 'img/logo-mark.png' %}" alt="" width="34" height="34">Viggo</a>
     <ul class="nav-links">
-      <li><a href="/#features">Возможности</a></li>
-      <li><a href="/#subjects">Предметы</a></li>
-      <li><a href="/#how">Как это работает</a></li>
-      <li><a href="/#safety">Безопасность</a></li>
+      <li><a href="/#features">{% t %}Возможности{% endt %}</a></li>
+      <li><a href="/#subjects">{% t %}Предметы{% endt %}</a></li>
+      <li><a href="/#how">{% t %}Как это работает{% endt %}</a></li>
+      <li><a href="/#safety">{% t %}Безопасность{% endt %}</a></li>
     </ul>
-    <button class="icon-btn nav-toggle" type="button" aria-controls="site-drawer" aria-expanded="false" aria-label="Открыть меню">
+    <nav class="lang" aria-label="{% t %}Язык сайта{% endt %}">
+      <a href="?lang=tg" hreflang="tg" lang="tg" title="Тоҷикӣ" aria-label="Тоҷикӣ"{% if LANG == "tg" %} aria-current="true"{% endif %}>TJ</a>
+      <a href="?lang=en" hreflang="en" lang="en" title="English" aria-label="English"{% if LANG == "en" %} aria-current="true"{% endif %}>EN</a>
+      <a href="?lang=ru" hreflang="ru" lang="ru" title="Русский" aria-label="Русский"{% if LANG == "ru" %} aria-current="true"{% endif %}>RU</a>
+    </nav>
+    <button class="icon-btn nav-toggle" type="button" aria-controls="site-drawer" aria-expanded="false" aria-label="{% t %}Открыть меню{% endt %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
     </button>
     <div class="nav-actions hide-mobile">
-      <a class="btn btn-primary" href="/download/">Скачать приложение</a>
+      <a class="btn btn-primary" href="/download/">{% t %}Скачать приложение{% endt %}</a>
     </div>
   </div>
-  <nav class="drawer" id="site-drawer" hidden aria-label="Меню">
+  <nav class="drawer" id="site-drawer" hidden aria-label="{% t %}Меню{% endt %}">
     <ul>
-      <li><a href="/#features">Возможности</a></li>
-      <li><a href="/#subjects">Предметы</a></li>
-      <li><a href="/#how">Как это работает</a></li>
-      <li><a href="/#safety">Безопасность</a></li>
-      <li><a href="/help/">Помощь</a></li>
+      <li><a href="/#features">{% t %}Возможности{% endt %}</a></li>
+      <li><a href="/#subjects">{% t %}Предметы{% endt %}</a></li>
+      <li><a href="/#how">{% t %}Как это работает{% endt %}</a></li>
+      <li><a href="/#safety">{% t %}Безопасность{% endt %}</a></li>
+      <li><a href="/help/">{% t %}Помощь{% endt %}</a></li>
     </ul>
-    <a class="btn btn-primary btn-lg btn-block" href="/download/">Скачать приложение</a>
+    <a class="btn btn-primary btn-lg btn-block" href="/download/">{% t %}Скачать приложение{% endt %}</a>
   </nav>
 </header>

@@ -1,10 +1,14 @@
-{% load static %}<!doctype html>
-<html lang="ru">
+{% load static i18n_site %}<!doctype html>
+<html lang="{% block lang %}{{ LANG|default:'ru' }}{% endblock %}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{% block title %}Viggo — персональный AI-наставник{% endblock %}</title>
-<meta name="description" content="{% block description %}Viggo — персональный AI-наставник: подстраивается под твой уровень, объясняет сложные темы и помнит твой прогресс.{% endblock %}">
+<title>{% block title %}{% t %}Viggo — персональный AI-наставник{% endt %}{% endblock %}</title>
+<meta name="description" content="{% block description %}{% t %}Viggo — персональный AI-наставник: подстраивается под твой уровень, объясняет сложные темы и помнит твой прогресс.{% endt %}{% endblock %}">
+<link rel="alternate" hreflang="tg" href="{{ SITE_URL }}?lang=tg">
+<link rel="alternate" hreflang="en" href="{{ SITE_URL }}?lang=en">
+<link rel="alternate" hreflang="ru" href="{{ SITE_URL }}?lang=ru">
+<link rel="alternate" hreflang="x-default" href="{{ SITE_URL }}">
 <meta name="theme-color" content="#0A0A0B">
 <link rel="icon" href="{% static 'img/favicon.png' %}">
 <script src="{% static 'js/theme.js' %}"></script>
@@ -20,7 +24,7 @@
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-<a class="skip-link" href="#main">Перейти к содержимому</a>
+<a class="skip-link" href="#main">{% t %}Перейти к содержимому{% endt %}</a>
 {% block body %}{% endblock %}
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script src="{% static 'js/ui.js' %}"></script>

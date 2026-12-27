@@ -1,70 +1,71 @@
 {% extends "v2/base.html" %}
-{% load static %}
-{% block title %}Скачать Viggo для Android и Windows{% endblock %}
-{% block description %}Скачай приложение Viggo для Android или Windows. Регистрация и чат с AI-наставником — внутри приложения.{% endblock %}
+{% load static i18n_site %}
+{% block title %}{% t %}Скачать Viggo для Android и Windows{% endt %}{% endblock %}
+{% block description %}{% t %}Скачай приложение Viggo для Android или Windows. Регистрация и чат с AI-наставником — внутри приложения.{% endt %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
 {% block body %}
 {% include "v2/_nav.html" %}
 <main id="main" class="page">
   <div class="container page-narrow">
-    <h1 class="page-title">Скачать Viggo</h1>
-    <p class="lead">Регистрация, чат и прогресс — внутри приложения. Аккаунт один на всех устройствах.</p>
+    <h1 class="page-title">{% t %}Скачать Viggo{% endt %}</h1>
+    <p class="lead">{% t %}Регистрация, чат и прогресс — внутри приложения. Аккаунт один на всех устройствах.{% endt %}</p>
     <ul class="platforms">
       <li class="platform">
         <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5l1.8-3.1a.4.4 0 0 0-.7-.4l-1.8 3.1a11 11 0 0 0-9.8 0L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A9.6 9.6 0 0 0 2 17h20a9.6 9.6 0 0 0-4.4-7.5zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg></span>
         <div class="platform-body">
           <h2>Android</h2>
-          <p class="muted small">Android 8 и новее · файл APK{% if release.android %} · {{ release.android.size_mb }} МБ{% endif %}</p>
+          <p class="muted small">{% t %}Android 8 и новее · файл APK{% endt %}{% if release.android %} · {{ release.android.size_mb }} {% t %}МБ{% endt %}{% endif %}</p>
         </div>
-        {% if release.android %}<a class="btn btn-primary" href="{{ release.android.url }}" download>Скачать APK</a>
-        {% else %}<span class="btn btn-secondary" aria-disabled="true">Готовится</span>{% endif %}
+        {% if release.android %}<a class="btn btn-primary" href="{{ release.android.url }}" download>{% t %}Скачать APK{% endt %}</a>
+        {% else %}<span class="btn btn-secondary" aria-disabled="true">{% t %}Готовится{% endt %}</span>{% endif %}
       </li>
       <li class="platform">
         <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg></span>
         <div class="platform-body">
           <h2>Windows</h2>
-          <p class="muted small">Windows 10 и 11 · установщик{% if release.windows %} · {{ release.windows.size_mb }} МБ{% endif %}</p>
+          <p class="muted small">{% t %}Windows 10 и 11 · установщик{% endt %}{% if release.windows %} · {{ release.windows.size_mb }} {% t %}МБ{% endt %}{% endif %}</p>
         </div>
-        {% if release.windows %}<a class="btn btn-primary" href="{{ release.windows.url }}" download>Скачать для Windows</a>
-        {% else %}<span class="btn btn-secondary" aria-disabled="true">Готовится</span>{% endif %}
+        {% if release.windows %}<a class="btn btn-primary" href="{{ release.windows.url }}" download>{% t %}Скачать для Windows{% endt %}</a>
+        {% else %}<span class="btn btn-secondary" aria-disabled="true">{% t %}Готовится{% endt %}</span>{% endif %}
       </li>
     </ul>
     {% if release.android or release.windows %}
     <section class="install" aria-labelledby="install-title">
-      <h2 id="install-title" class="h3">Как установить</h2>
+      <h2 id="install-title" class="h3">{% t %}Как установить{% endt %}</h2>
       <div class="install-grid">
         <div>
           <h3>Android</h3>
           <ol>
-            <li>Скачай APK и открой файл.</li>
-            <li>Телефон спросит разрешение на установку из этого источника — разреши для браузера.</li>
-            <li>Нажми «Установить». Viggo появится среди приложений.</li>
+            <li>{% t %}Скачай APK и открой файл.{% endt %}</li>
+            <li>{% t %}Телефон спросит разрешение на установку из этого источника — разреши для браузера.{% endt %}</li>
+            <li>{% t %}Нажми «Установить». Viggo появится среди приложений.{% endt %}</li>
           </ol>
         </div>
         <div>
           <h3>Windows</h3>
           <ol>
-            <li>Скачай установщик и запусти его.</li>
-            <li>Если Windows покажет «Система Windows защитила ваш компьютер» — нажми «Подробнее» → «Выполнить в любом случае». Так бывает с новыми программами без платной подписи.</li>
-            <li>Viggo появится в меню «Пуск».</li>
+            <li>{% t %}Скачай установщик и запусти его.{% endt %}</li>
+            <li>{% t %}Если Windows покажет «Система Windows защитила ваш компьютер» — нажми «Подробнее» → «Выполнить в любом случае». Так бывает с новыми программами без платной подписи.{% endt %}</li>
+            <li>{% t %}Viggo появится в меню «Пуск».{% endt %}</li>
           </ol>
         </div>
       </div>
-      {% if release.version %}<p class="faint small">Версия {{ release.number|default:release.version }}{% if release.date %} от {{ release.date }}{% endif %}</p>{% endif %}
+      {% if release.version %}<p class="faint small">{% t %}Версия{% endt %} {{ release.number|default:release.version }}{% if APP_RELEASE.date %} {% t %}от{% endt %} {{ APP_RELEASE.date }}{% endif %}</p>{% endif %}
     </section>
     {% else %}
     <div class="note">
       <span class="dot"></span>
-      <p>Приложения собираются — загляни через несколько минут.</p>
+      <p>{% t %}Приложения собираются — загляни через несколько минут.{% endt %}</p>
     </div>
     {% endif %}
     {% if not APP_ONLY %}
     <div class="cluster">
-      <a class="btn btn-secondary" href="/register/">Открыть веб-версию</a>
-      <a class="btn btn-ghost" href="/login/">У меня есть аккаунт</a>
+      <a class="btn btn-secondary" href="/register/">{% t %}Открыть веб-версию{% endt %}</a>
+      <a class="btn btn-ghost" href="/login/">{% t %}У меня есть аккаунт{% endt %}</a>
     </div>
     {% endif %}
-    <p class="faint small page-foot">Версии для iPhone пока нет.</p>
+    {% if LANG != "ru" %}<p class="faint small">{% t %}Интерфейс приложения пока на русском. Отвечать Viggo может и на других языках — язык ответов выбирается в настройках.{% endt %}</p>{% endif %}
+    <p class="faint small page-foot">{% t %}Версии для iPhone пока нет.{% endt %}</p>
   </div>
 </main>
 {% include "v2/_footer.html" %}

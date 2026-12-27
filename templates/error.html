@@ -1,11 +1,11 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load i18n_site %}
 {% block title %}{{ code }} · Viggo{% endblock %}
 {% block content %}
 <main class="center-page">
   <div class="center-card">
     <p class="big-code">{{ code }}</p>
     <h1 class="h2">{{ text }}</h1>
-    <a class="btn btn-primary" href="/">На главную</a>
+    <a class="btn btn-primary" href="/">{% t %}На главную{% endt %}</a>
   </div>
 </main>
 {% endblock %}

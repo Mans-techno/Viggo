@@ -218,6 +218,10 @@ kbd {
 .nav-links a[aria-current="page"] { color: var(--text); }
 .nav-actions { display: flex; gap: var(--space-2); align-items: center; }
 .nav-toggle { display: none; }
+.lang { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-pill); }
+.lang a { display: grid; place-items: center; min-width: 38px; min-height: 34px; padding: 0 6px; border-radius: var(--radius-pill); color: var(--text-muted); text-decoration: none; font: 600 13px/1 var(--font-body); }
+.lang a:hover { color: var(--text); }
+.lang a[aria-current] { background: var(--surface-3); color: var(--text); }
 .drawer {
   position: fixed; inset: 68px 0 auto 0; z-index: var(--z-drawer); padding: var(--space-4) var(--space-6) var(--space-6);
   background: var(--bg); border-bottom: 1px solid var(--border); animation: drawer-in var(--dur-base) var(--ease-out);
@@ -225,9 +229,12 @@ kbd {
 .drawer ul { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: 2px; }
 .drawer a:not(.btn) { display: flex; align-items: center; min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-weight: 600; }
 .drawer a:not(.btn):hover { background: var(--surface-2); }
+@media (max-width: 1080px) { .nav-row { gap: var(--space-3); } .nav-links a { padding: 0 var(--space-2); } }
 @media (max-width: 900px) {
   .nav-links, .hide-mobile { display: none !important; }
-  .nav-toggle { display: inline-grid; margin-left: auto; margin-right: -10px; }
+  .nav-toggle { display: inline-grid; margin-right: -10px; }
+  .lang { margin-left: auto; }
+  .nav-row { gap: var(--space-3); }
 }
 @media (min-width: 901px) { .drawer { display: none !important; } }
 
@@ -306,3 +313,6 @@ kbd {
 /* Ссылка «к содержимому» для клавиатуры: видна только в фокусе */
 .skip-link { position: absolute; left: var(--space-4); top: -100px; z-index: 100; padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--primary-bg); color: var(--primary-fg); font-weight: 700; text-decoration: none; }
 .skip-link:focus-visible { top: var(--space-4); }
+
+/* В Manrope нет букв қ ғ ҳ ҷ ӯ ӣ: таджикские заголовки набираем Inter целиком */
+html[lang="tg"] { --font-display: var(--font-body); }

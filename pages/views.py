@@ -12,6 +12,8 @@ from django.templatetags.static import static
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
+from .i18n import translate
+
 
 def _page(template, **ctx):
     @require_GET
@@ -49,12 +51,16 @@ settings_page = _page("settings.html")
 help_page = _page("v2/help.html")
 
 
+def _lang(request):
+    return getattr(request, "site_lang", "ru")
+
+
 def not_found(request, exception=None):
-    return render(request, "error.html", {"code": 404, "text": "Такой страницы нет."}, status=404)
+    return render(request, "error.html", {"code": 404, "text": translate("Такой страницы нет.", _lang(request))}, status=404)
 
 
 def server_error(request):
-    return render(request, "error.html", {"code": 500, "text": "Что-то сломалось. Мы уже разбираемся."}, status=500)
+    return render(request, "error.html", {"code": 500, "text": translate("Что-то сломалось. Мы уже разбираемся.", _lang(request))}, status=500)
 
 
 @require_GET
@@ -116,7 +122,7 @@ def assetlinks(request):
 
 def latest_release():
     """Файлы последнего выпуска приложений на GitHub. Кэш 10 минут; при ошибке — пусто."""
-    cached = cache.get("viggo:release:v2")
+    cached = cache.get("viggo:release:v3")
     if cached is not None:
         return cached
     found = {}
@@ -134,15 +140,11 @@ def latest_release():
             num = re.search(r"(\d+)$", found["version"])
             if num:
                 found["number"] = "0.3." + num.group(1)  # как в «О приложении»: 0.3.<номер сборки>
-            published = (data.get("published_at") or "")[:10]
-            if published:
-                y, m, d = published.split("-")
-                months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа",
-                          "сентября", "октября", "ноября", "декабря"]
-                found["date"] = f"{int(d)} {months[int(m) - 1]} {y}"
+            if data.get("published_at"):
+                found["published"] = data["published_at"][:10]  # 2026-12-25; в дату на языке сайта — pages/context.py
     except (requests.RequestException, ValueError, KeyError) as e:
         log.warning("Не удалось получить выпуск приложений: %s", type(e).__name__)
-    cache.set("viggo:release:v2", found, 600)
+    cache.set("viggo:release:v3", found, 600)
     return found
 
 

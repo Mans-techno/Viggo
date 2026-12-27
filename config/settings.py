@@ -67,6 +67,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "accounts.middleware.JWTCookieMiddleware",
+    "pages.middleware.SiteLanguageMiddleware",
     "pages.middleware.AppOnlyMiddleware",
     "accounts.middleware.LoginRequiredPagesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

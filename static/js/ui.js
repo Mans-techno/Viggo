@@ -3,6 +3,14 @@
 (function () {
   'use strict';
 
+  // Подписи на языке страницы (<html lang>); приложение всегда на русском
+  var WORDS = {
+    ru: { close: 'Закрыть уведомление', menuOpen: 'Открыть меню', menuClose: 'Закрыть меню' },
+    en: { close: 'Close notification', menuOpen: 'Open menu', menuClose: 'Close menu' },
+    tg: { close: 'Пӯшидани огоҳинома', menuOpen: 'Кушодани меню', menuClose: 'Пӯшидани меню' }
+  };
+  var W = WORDS[document.documentElement.lang] || WORDS.ru;
+
   // ---------- Уведомления ----------
   var ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   function toast(text, kind, ms) {
@@ -10,7 +18,7 @@
     if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
     var t = document.createElement('div'); t.className = 'toast'; t.dataset.kind = kind || 'info';
     var s = document.createElement('span'); s.className = 'toast-text'; s.textContent = text;
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn'; b.setAttribute('aria-label', 'Закрыть уведомление'); b.innerHTML = ICON_CLOSE;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn'; b.setAttribute('aria-label', W.close); b.innerHTML = ICON_CLOSE;
     t.appendChild(s); t.appendChild(b); box.appendChild(t);
     function close() { if (t.classList.contains('is-leaving')) return; t.classList.add('is-leaving'); setTimeout(function () { t.remove(); }, 220); }
     b.addEventListener('click', close);
@@ -136,7 +144,7 @@
     if (!toggle || !drawer) return;
     function set(open) {
       toggle.setAttribute('aria-expanded', String(open)); drawer.hidden = !open;
-      toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+      toggle.setAttribute('aria-label', open ? W.menuClose : W.menuOpen);
       nav.classList.toggle('is-scrolled', open || scrollY > 8);
     }
     toggle.addEventListener('click', function () { set(drawer.hidden); });

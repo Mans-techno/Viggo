@@ -1,5 +1,6 @@
 {% extends "v2/base.html" %}
 {% load static %}
+{% block lang %}ru{% endblock %}
 {% block title %}{% if mode == "login" %}Вход{% else %}Регистрация{% endif %} · Viggo{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
 {% block body_class %}auth-page{% endblock %}

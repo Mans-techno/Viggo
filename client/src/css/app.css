@@ -30,6 +30,9 @@ body { -webkit-tap-highlight-color: transparent; }
 .settings-top { display: flex; align-items: center; gap: var(--space-2); min-height: 60px; padding: env(safe-area-inset-top) var(--space-3) 0; border-bottom: 1px solid var(--border); }
 .settings-top h1 { font-size: var(--text-lg); }
 .settings-body { flex: 1; overflow-y: auto; padding: var(--space-6) var(--space-4) calc(var(--space-10) + env(safe-area-inset-bottom)); }
+/* Прогресс, настройки, помощь и вход листаются без видимой полосы */
+.settings-body, #screen-auth { scrollbar-width: none; }
+.settings-body::-webkit-scrollbar, #screen-auth::-webkit-scrollbar { display: none; }
 .settings-inner { max-width: 680px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .tabs-row { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); overflow-x: auto; scrollbar-width: none; }
 .tabs-row::-webkit-scrollbar { display: none; }
