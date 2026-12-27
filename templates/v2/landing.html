@@ -123,17 +123,18 @@
   </section>
 
   <section class="section" id="safety" aria-labelledby="safety-title">
-    <div class="container safety-grid">
+    <div class="container">
       <div class="section-head">
         <h2 id="safety-title">{% t %}Твои данные&nbsp;— только твои{% endt %}</h2>
         <p class="muted">{% t %}Учёба — личное. Вот как Viggo это защищает.{% endt %}</p>
       </div>
       <ul class="safety">
-        <li><h3>{% t %}Защита аккаунта{% endt %}</h3><p>{% t %}Пароль хранится только в&nbsp;виде надёжного хэша. Попытки входа ограничены, после смены пароля все другие устройства выходят.{% endt %}</p></li>
-        <li><h3>{% t %}Безопасный вход{% endt %}</h3><p>{% t %}Ключи входа лежат в&nbsp;защищённых cookie, недоступных скриптам, а&nbsp;каждый запрос защищён от&nbsp;подделки (CSRF).{% endt %}</p></li>
-        <li><h3>{% t %}Приватность{% endt %}</h3><p>{% t %}Диалоги и&nbsp;память видишь только ты. Сервер проверяет владельца при каждом запросе.{% endt %}</p></li>
-        <li><h3>{% t %}Управление данными{% endt %}</h3><p>{% t %}Память можно смотреть, править и&nbsp;удалять. Диалоги и&nbsp;аккаунт удаляются в&nbsp;один клик.{% endt %}</p></li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3>{% t %}Диалоги видишь только&nbsp;ты{% endt %}</h3><p>{% t %}Другим пользователям твои диалоги и&nbsp;память недоступны: сервер проверяет владельца при каждом запросе.{% endt %}</p></li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg><h3>{% t %}Пароль не&nbsp;знаем даже мы{% endt %}</h3><p>{% t %}Вместо пароля хранится зашифрованный отпечаток, из&nbsp;которого его нельзя восстановить.{% endt %}</p></li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.800-7-5.400-7-10V6z"/><path d="M9 12l2.200 2.200L15 10.500"/></svg><h3>{% t %}Защищённый вход{% endt %}</h3><p>{% t %}Попытки подобрать пароль ограничены. Сменил пароль — остальные устройства вышли.{% endt %}</p></li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><h3>{% t %}Удалить можно всё{% endt %}</h3><p>{% t %}Память, диалоги или весь аккаунт — в&nbsp;настройках, без писем в&nbsp;поддержку.{% endt %}</p></li>
       </ul>
+      <a class="safe-link" href="/privacy/">{% t %}Как мы обращаемся с&nbsp;данными{% endt %} <span aria-hidden="true">→</span></a>
     </div>
   </section>
 
