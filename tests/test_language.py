@@ -19,10 +19,11 @@ from learning import ai, language
     ("салом, ман python меомузам", "tg"),
     ("лутфан фахмон ки массив чист", "tg"),
     ("намефахмам", "tg"), ("ту кисти?", "tg"), ("чи хели?", "tg"),
+    ("Чхел чура", "tg"), ("Чии?", "tg"), ("Нашиди короче", "tg"), ("Майлаш", "tg"), ("Как ты?", "ru"), ("Второй вопрос", "ru"), ("Циклы", "ru"), ("короче не понял", "ru"), ("Who are you?", "en"),
     ("Салом! Ба ман дар математика кӯмак кун", "tg"),
     ("menga massiv nima ekanini tushuntir", "uz"),
     ("Массив нима? Тушунтириб беринг, ўқиётган эдим", "uz"),
-    ("ок", None), ("SELECT * FROM users WHERE id = 1", None), ("```python\nfor i in range(5): print(i)\n```", None), ("42", None),
+    ("ок", None), ("метод map", None), ("Эдит", None), ("SELECT * FROM users WHERE id = 1", None), ("```python\nfor i in range(5): print(i)\n```", None), ("42", None),
 ])
 def test_detect(text, lang):
     assert language.detect(text) == lang
@@ -40,7 +41,19 @@ def test_follows_last_message_and_context():
     assert pick(chat("Объясни циклы, пожалуйста", "What is a variable?")) == "en"
     assert pick(chat("What is a variable?", "Массив чист?")) == "tg"
     assert pick(chat("Массив чист?", "SELECT * FROM t")) == "tg"  # код языка не меняет
-    assert pick(chat("ок"), "tg") == "tg"  # не понять — берём настройку
+    assert pick(chat("42"), "tg") == "tg"  # не понять — берём настройку
+
+
+def test_unknown_words_are_left_to_model():
+    lang = language.reply_language(chat("Бнгш крд"), "ru")
+    assert lang == "auto-ru" and "по-таджикски" in language.rule(lang) and "русском" in language.rule(lang)
+    assert not language.can_check(chat("Бнгш крд"), lang)
+    assert language.with_note(chat("Бнгш крд"), lang)[-1]["content"].endswith(language.NOTES["other"])
+    assert language.reply_language(chat("Массив чист?", "Бнгш крд")) == "tg"  # язык диалога уже известен
+
+
+def test_small_talk_is_not_an_introduction():
+    assert "НЕ вопрос «кто ты»" in ai.build_system_prompt(User(name="Амир"), [])
 
 
 def test_explicit_request():
