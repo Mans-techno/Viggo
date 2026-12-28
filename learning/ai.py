@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 
 import httpx
 from asgiref.sync import sync_to_async
@@ -174,6 +175,10 @@ def other_models(p):
 
 def pick_model(p):
     ids = available_models(p)
+    if p["model"].endswith(":free"):
+        # Бесплатный вариант меняем только на бесплатный: иначе Viggo незаметно начал бы тратить деньги
+        free = [m for m in ids if m.endswith(":free")]
+        return next((m for name in PREFERRED_MODELS for m in free if m == name + ":free"), None)
     for m in PREFERRED_MODELS:
         if m in ids:
             return m
@@ -241,13 +246,14 @@ def status(deep=False):
         item = {"name": p["name"], "host": p["base"].split("/")[2], "model": p["model"], "http": code}
         if deep:
             # Один короткий ответ модели: проверяет ключ, модель и формат запроса целиком
-            text, used = ask_model("Ты помощник. Ответь одним словом.", [{"role": "user", "content": "Скажи: привет"}])
+            text, used = ask_model("Ты помощник. Ответь одним словом.", [{"role": "user", "content": "Скажи: привет"}], only=p)
             item["chat"] = "ok" if text else "error (подробности в логах)"
             item["answered_by"] = used
-            item["available"] = available_models(p)[:12]
-            item["other"] = other_models(p)
-            item["vision"] = vision_probe(p)
-            item["tools"] = tools_probe(p)
+            if p["name"] == "primary":  # фото и плагины — только у основного; у запасного бережём дневной лимит
+                item["available"] = available_models(p)[:12]
+                item["other"] = other_models(p)
+                item["vision"] = vision_probe(p)
+                item["tools"] = tools_probe(p)
         out.append(item)
     return out
 
@@ -300,7 +306,15 @@ def build_payload(model, messages, history, stream=False):
     return payload
 
 
+def private(p, payload):
+    """OpenRouter раздаёт запросы разным хозяевам моделей. Разрешаем только тех, кто не хранит переписку учеников и не учит на ней."""
+    if "openrouter.ai" in p["base"]:
+        payload["provider"] = {"data_collection": "deny"}
+    return payload
+
+
 def _post(p, payload, stream=False):
+    payload = private(p, payload)
     r = requests.post(p["base"] + "/chat/completions", json=payload, headers=_headers(p),
                       timeout=(5, settings.MODEL_TIMEOUT), stream=stream)
     if r.status_code == 400 and any(k in r.text for k in ("reasoning", "include_reasoning")):
@@ -329,10 +343,10 @@ def _open(p, messages, history, stream):
     return r, model
 
 
-def ask_model(system_prompt, history):
+def ask_model(system_prompt, history, only=None):
     """history: список {'role', 'content'}. Возвращает (текст, id модели) или (None, '') при ошибке."""
     messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
-    for p in providers():
+    for p in [only] if only else providers():
         try:
             while True:
                 try:
@@ -350,7 +364,7 @@ def ask_model(system_prompt, history):
         except (requests.RequestException, KeyError, IndexError, ValueError, TypeError) as e:
             # В лог не попадают ключи и текст сообщений — только провайдер, код и причина от провайдера
             log.warning("Провайдер %s не ответил: %s %s", p["name"], type(e).__name__, _error_detail(e))
-    if is_configured():
+    if is_configured() and not only:
         cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
     return None, ""
 
@@ -581,9 +595,15 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
     vision = bool(vision_models)
     if images and not vision:
         result["no_vision"] = True
-    waited, chain = 0, providers()
-    for p in chain:
+    waited, chain, ready_at = 0, providers(), 0
+    for i, p in enumerate(chain):  # список может вырасти: занятый основной провайдер встаёт в очередь ещё раз
         sent, model = False, p["model"]
+        if i and p is chain[0]:  # запасной не помог, а у основного скоро освободится лимит
+            wait = max(0, ready_at - time.monotonic())
+            waited += wait
+            await asyncio.sleep(wait)
+        elif i and vision:  # фото и плагины умеет только основной провайдер
+            vision, result["no_vision"] = False, True
         try:
             model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
             strip_reasoning = switched = no_tools = False
@@ -595,8 +615,8 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
                     messages = base_messages[:-1] + [{"role": "user", "content": base_messages[-1]["content"] + IMAGE_NOTE}]
                 else:
                     use_model, messages = model, base_messages
-                payload = build_payload(use_model, messages, history, stream=True)
-                if tools and not vision and not no_tools and "gpt-oss" in use_model:
+                payload = private(p, build_payload(use_model, messages, history, stream=True))
+                if tools and not vision and not no_tools and "gpt-oss" in use_model and p is chain[0]:
                     # Плагины-инструменты: поиск в интернете и вычисления выполняет сам провайдер (Groq)
                     payload["tools"] = tools
                     payload["reasoning_effort"] = "medium"  # с инструментами модели нужно подумать
@@ -623,12 +643,16 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
                             if not vision_models:  # ни одна модель не приняла фото — отвечаем без него
                                 vision, result["no_vision"] = False, True
                             continue
-                        if p is chain[-1]:  # запасного провайдера нет: подождать пару секунд лучше, чем остаться без ответа
-                            wait = retry_wait(r.status_code, r.headers, body)
-                            if wait and waited + wait <= WAIT_TOTAL:
+                        wait = retry_wait(r.status_code, r.headers, body)
+                        if wait and waited + wait <= WAIT_TOTAL:
+                            # Запасного нет или нужен глаз основного: подождать пару секунд лучше, чем остаться без ответа
+                            if i == len(chain) - 1 or vision:
                                 waited += wait
                                 await asyncio.sleep(wait)
                                 continue
+                            if i == 0:  # спросим запасного, а если и он не ответит — вернёмся сюда
+                                ready_at = time.monotonic() + wait
+                                chain.append(p)
                         if not vision and too_long(r.status_code, body) and shorten(base_messages):
                             log.warning("Переписка не поместилась у %s, укорачиваем", p["name"])
                             base_messages = shorten(base_messages)
