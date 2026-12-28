@@ -15,7 +15,8 @@ WINDOWS = (("day", timedelta(hours=24), "LIMIT_DAY_TOKENS"), ("week", timedelta(
 
 
 def is_unlimited(user):
-    return bool(user.is_staff or (user.email or "").lower() in settings.VIGGO_OWNER_EMAILS)
+    email = (user.email or "").lower()
+    return bool(user.is_staff or email in settings.VIGGO_OWNER_EMAILS or email in settings.VIGGO_UNLIMITED_EMAILS)
 
 
 def estimate(*texts):

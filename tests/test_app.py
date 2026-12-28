@@ -1123,6 +1123,23 @@ def test_owner_has_no_limits(settings):
     assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Привет"}).status_code == 201
 
 
+def test_tester_has_no_limits_and_no_owner_rights(settings):
+    from learning.models import Usage
+    from accounts.models import User
+    settings.LIMIT_DAY_TOKENS = 10
+    settings.VIGGO_OWNER_EMAILS = set()
+    settings.VIGGO_UNLIMITED_EMAILS = {"amir@example.com"}
+    c = client(); register(c)
+    Usage.objects.create(user=User.objects.get(email="amir@example.com"), tokens=500)
+    assert c.get("/api/usage/").json()["unlimited"] is True
+    conv = post(c, "/api/conversations/").json()["conversation"]
+    assert post(c, f"/api/conversations/{conv['id']}/messages/", {"content": "Привет"}).status_code == 201
+    # статистика и данные для обучения ему не видны
+    assert c.get("/api/auth/me/").json()["user"]["is_owner"] is False
+    assert c.get("/api/owner/stats/").status_code == 403
+    assert c.get("/api/training/stats/").status_code == 403
+
+
 def conv_messages(c, cid):
     return len(c.get(f"/api/conversations/{cid}/messages/").json()["messages"])
 

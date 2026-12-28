@@ -256,6 +256,9 @@ LIMIT_WEEK_TOKENS = int(os.environ.get("LIMIT_WEEK_TOKENS", "400000"))
 # Владелец Viggo: видит раздел «Данные для обучения». По умолчанию — почта, с которой уходят письма.
 VIGGO_OWNER_EMAILS = {e.strip().lower() for e in os.environ.get("VIGGO_OWNER_EMAILS", EMAIL_HOST_USER or "").split(",") if e.strip()}
 
+# Тестировщики Viggo: без лимита вопросов, но без прав владельца. Почты только в настройках Vercel, не в коде.
+VIGGO_UNLIMITED_EMAILS = {e.strip().lower() for e in os.environ.get("VIGGO_UNLIMITED_EMAILS", "").split(",") if e.strip()}
+
 # Откуда приходят запросы приложений (их интерфейс зашит в сборку, см. config/cors.py)
 APP_ORIGINS = set(filter(None, (o.strip() for o in os.environ.get(
     "APP_ORIGINS",
