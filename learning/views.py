@@ -235,20 +235,23 @@ def stream_answer(conv, user, user_msg, learned):
             log.exception("Поток ответа прервался")
         payload = await sync_to_async(save)(parts, result)
         yield line({"type": "done", **payload})
-        # После ответа (ученик уже видит его целиком) — готовим память диалога к следующему вопросу
-        if not payload["demo"]:
+        if payload["demo"]:
+            return
+        # После ответа (ученик уже видит его целиком) одновременно готовим память диалога к следующему вопросу
+        # и отмечаем тему в памяти ученика: по очереди они могли бы не уложиться во время работы сервера
+        jobs = [asyncio.wait_for(recall.after_answer(conv, photo_msg if images else None), 28)]
+        if user.auto_memory:
+            jobs.append(asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], user._known,
+                                                         getattr(user, "language", "ru") or "ru"), 25))
+        done = await asyncio.gather(*jobs, return_exceptions=True)
+        for what, e in zip(("диалога", "о темах"), done):
+            if isinstance(e, Exception):
+                log.warning("Не удалось обновить память %s: %s", what, type(e).__name__)
+        found = done[1] if len(done) > 1 and not isinstance(done[1], BaseException) else None
+        if found:
             try:
-                await asyncio.wait_for(recall.after_answer(conv, photo_msg if images else None), 30)
-            except Exception:
-                log.warning("Не удалось обновить память диалога", exc_info=True)
-        # …и отмечаем тему в памяти ученика
-        if user.auto_memory and not payload["demo"]:
-            try:
-                known = user._known
-                found = await asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], known, getattr(user, "language", "ru") or "ru"), 25)
-                if found:
-                    topic = await sync_to_async(record_topic)(user, found)
-                    yield line({"type": "topic", "topic": TopicSerializer(topic).data})
+                topic = await sync_to_async(record_topic)(user, found)
+                yield line({"type": "topic", "topic": TopicSerializer(topic).data})
             except Exception:
                 log.warning("Не удалось обновить память о темах", exc_info=True)
 

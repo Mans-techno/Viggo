@@ -6,6 +6,8 @@
 - фото модель видит один раз, а дальше вместо него — текстовое описание.
 Сообщение уходит из запроса, только когда попало в конспект (или когда совсем не помещается).
 """
+import asyncio
+
 from asgiref.sync import sync_to_async
 
 from . import ai
@@ -129,12 +131,15 @@ async def describe_photos(msg):
     if not photos:
         return
     models = await sync_to_async(ai.vision_candidates)()
-    for a in photos[:4]:
+
+    async def one(a):
         url = f"data:{a.mime};base64,{base64.b64encode(bytes(a.data)).decode()}"
         text = await ai.complete(PHOTO_PROMPT, [{"type": "text", "text": "Что на фото?"}, {"type": "image_url", "image_url": {"url": url}}],
                                  model=models[0], max_tokens=1500)
         if text:
             await Attachment.objects.filter(pk=a.pk).aupdate(text=text.replace("```", "").strip()[:PHOTO_MAX])
+
+    await asyncio.gather(*(one(a) for a in photos[:4]))
 
 
 async def after_answer(conv, photo_msg=None):

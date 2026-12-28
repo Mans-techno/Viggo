@@ -59,7 +59,8 @@ def test_long_chat_is_summarised_and_nothing_disappears(settings, monkeypatch):
     conv = Conversation.objects.get(pk=cid)
     assert conv.summary.startswith("Конспект") and conv.summary_upto
     assert Message.objects.filter(conversation=conv, id__gt=conv.summary_upto).count() == 12
-    assert "37 яблок" in side[0]["messages"][1]["content"]
+    folded = next(b for b in side if "конспект" in b["messages"][0]["content"])
+    assert "37 яблок" in folded["messages"][1]["content"]
     ask(c, cid, "Сколько было яблок?")
     system = main[-1]["messages"][0]["content"]
     assert "Конспект: задача про 37 яблок" in system
