@@ -607,6 +607,8 @@ def test_topic_is_recorded_after_streamed_answer(settings, monkeypatch):
         {"topic": "left join", "subject": "sql", "signal": "mistake", "mistake": "забывает про NULL справа"},
         {"topic": "LEFT JOIN", "subject": "sql", "signal": "understood", "mistake": ""},
     ])
+    from learning import topics as batches
+    monkeypatch.setattr(batches, "EVERY", 1)
     seen_prompts = []
 
     def handler(request):
@@ -614,7 +616,7 @@ def test_topic_is_recorded_after_streamed_answer(settings, monkeypatch):
         if body.get("stream"):
             seen_prompts.append(body["messages"][0]["content"])
             return httpx.Response(200, content=sse(["Ответ"]))
-        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(next(analyses), ensure_ascii=False)}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"items": [next(analyses)]}, ensure_ascii=False)}}]})
 
     mock_stream(monkeypatch, handler)
     c = client(); register(c)
@@ -640,14 +642,17 @@ def test_topic_is_recorded_after_streamed_answer(settings, monkeypatch):
 def test_topics_respect_auto_memory_and_clear(settings, monkeypatch):
     import httpx
     settings.MODEL_API_URL, settings.MODEL_ID = "https://api.example.com/v1", "openai/gpt-oss-20b"
-    calls = []
+    from learning import topics
+    monkeypatch.setattr(topics, "EVERY", 1)
+    calls, asked = [], []
 
     def handler(request):
         body = json.loads(request.content)
         calls.append(bool(body.get("stream")))
+        asked.append(body["messages"][-1]["content"])
         if body.get("stream"):
             return httpx.Response(200, content=sse(["Ответ"]))
-        return httpx.Response(200, json={"choices": [{"message": {"content": '{"topic": "Дроби", "subject": "math", "signal": "mistake", "mistake": "сложил знаменатели"}'}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"items": [{"topic": "Дроби", "subject": "math", "signal": "mistake", "mistake": "сложил знаменатели"}]}'}}]})
 
     mock_stream(monkeypatch, handler)
     c = client(); register(c)
@@ -663,6 +668,12 @@ def test_topics_respect_auto_memory_and_clear(settings, monkeypatch):
     calls.clear()
     read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "А вычитать?"}))
     assert calls == [True] and c.get("/api/topics/").json()["topics"] == []
+    # Снова включили: вопросы, заданные без запоминания, в темы не попадают
+    c.patch("/api/auth/me/", data=json.dumps({"auto_memory": True}), content_type="application/json", **csrf)
+    calls.clear()
+    read_events(post(c, f"/api/conversations/{conv['id']}/messages/?stream=1", {"content": "А умножать дроби?"}))
+    assert calls == [True, False]
+    assert "А вычитать?" not in asked[-1] and "А умножать дроби?" in asked[-1]
 
 
 def test_clean_topic_rejects_junk():

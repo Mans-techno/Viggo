@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, daily, language, limits, onboarding, plugins, recall, subjects
+from . import ai, daily, language, limits, onboarding, plugins, recall, subjects, topics
 from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -240,17 +240,23 @@ def stream_answer(conv, user, user_msg, learned):
         # После ответа (ученик уже видит его целиком) одновременно готовим память диалога к следующему вопросу
         # и отмечаем тему в памяти ученика: по очереди они могли бы не уложиться во время работы сервера
         jobs = [asyncio.wait_for(recall.after_answer(conv, photo_msg if images else None), 28)]
-        if user.auto_memory:
-            jobs.append(asyncio.wait_for(ai.analyze_turn(user_msg.content, payload["assistant_message"]["content"], user._known,
-                                                         getattr(user, "language", "ru") or "ru"), 25))
+        batch = await sync_to_async(topics.claim)(user) if user.auto_memory else None
+        if batch:  # накопилось несколько вопросов — разбираем их на темы одним запросом
+            jobs.append(asyncio.wait_for(ai.analyze_turns(batch[2], user._known, getattr(user, "language", "ru") or "ru"), 25))
+        elif not user.auto_memory:
+            await sync_to_async(topics.skip_to_now)(user)
         done = await asyncio.gather(*jobs, return_exceptions=True)
         for what, e in zip(("диалога", "о темах"), done):
             if isinstance(e, Exception):
                 log.warning("Не удалось обновить память %s: %s", what, type(e).__name__)
-        found = done[1] if len(done) > 1 and not isinstance(done[1], BaseException) else None
-        if found:
+        if not batch:
+            return
+        found = None if isinstance(done[1], BaseException) else done[1]
+        if found is None:
+            await sync_to_async(topics.give_back)(user, batch[0], batch[1])
+        for item in found or ():
             try:
-                topic = await sync_to_async(record_topic)(user, found)
+                topic = await sync_to_async(record_topic)(user, item)
                 yield line({"type": "topic", "topic": TopicSerializer(topic).data})
             except Exception:
                 log.warning("Не удалось обновить память о темах", exc_info=True)
@@ -387,6 +393,7 @@ class TopicsView(SecureAPIView):
 
     def delete(self, request):
         request.user.topics.all().delete()
+        topics.skip_to_now(request.user)  # и старые вопросы заново не разбираем
         return Response(status=204)
 
 
@@ -413,6 +420,7 @@ class MemoryView(SecureAPIView):
         # «Очистить память» забывает и факты, и темы с ошибками
         request.user.memory.all().delete()
         request.user.topics.all().delete()
+        topics.skip_to_now(request.user)  # и старые вопросы заново не разбираем
         return Response(status=204)
 
 

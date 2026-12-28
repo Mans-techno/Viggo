@@ -721,8 +721,8 @@ def transcribe(raw, name, mime, language=None):
 # ---------- Память о темах ----------
 TOPIC_SUBJECTS = ("sql", "python", "programming", "math", "english", "physics", "chemistry", "history", "other")
 TOPIC_PROMPT = (
-    "Ты помогаешь учебной платформе вести память ученика. Тебе дают вопрос ученика и ответ наставника. "
-    "Верни только JSON-объект без пояснений:\n"
+    "Ты помогаешь учебной платформе вести память ученика. Тебе дают несколько вопросов ученика по порядку и ответы наставника. "
+    'Верни только JSON-объект без пояснений: {"items": [...]}. В items — ровно один элемент на каждый вопрос, в том же порядке. Элемент:\n'
     '{"topic": "ОБЩАЯ учебная тема, 1–3 слова, на языке ученика (например «Массивы», «Методы массивов», «Рекурсия», '
     '«Циклы», «Строки», «LEFT JOIN», «Квадратные уравнения», «Present Perfect»), или null, если это не учебный вопрос '
     '(приветствие, болтовня, вопрос о Viggo)", '
@@ -735,7 +735,8 @@ TOPIC_PROMPT = (
     "«Second largest distinct», «Сумма элементов на чётных индексах» тема — «Массивы»; для «Факториал» и «Power function» "
     "— «Рекурсия» или «Функции». Название пиши на языке ученика (он указан ниже), даже если задача на другом языке; "
     "общепринятые термины (JOIN, map, Present Perfect) можно оставить как есть. "
-    "Если подходящая тема уже есть в списке известных тем ученика — верни точно такое же название, не создавай новую."
+    "Если подходящая тема уже есть в списке известных тем ученика — верни точно такое же название, не создавай новую. "
+    "Вопросы об одном и том же называй одной темой."
 )
 
 
@@ -775,15 +776,16 @@ async def complete(system, content, model=None, max_tokens=900, effort="low"):
 LANG_NAMES = {"ru": "русский", "en": "английский", "tg": "таджикский", "uz": "узбекский"}
 
 
-async def analyze_turn(question, answer, known, language="ru"):
-    """Определяет тему вопроса и понял ли ученик. Возвращает dict или None. Не бросает исключений."""
+async def analyze_turns(turns, known, language="ru"):
+    """turns: [(вопрос, ответ)]. Темы этих вопросов — список dict (может быть пустым) или None, если не вышло. Исключений не бросает."""
     p = next(iter(providers()), None)
-    if not p:
+    if not p or not turns:
         return None
     user = (f"Язык ученика: {LANG_NAMES.get(language, 'русский')}\n"
             f"Известные темы ученика: {', '.join(known[:60]) or 'пока нет'}\n\n"
-            f"Вопрос ученика:\n{question[:1500]}\n\nОтвет наставника:\n{answer[:1500]}")
-    payload = {"model": p["model"], "temperature": 0, "max_tokens": 400,
+            + "\n\n".join(f"=== {n} ===\nВопрос ученика:\n{q[:1000]}\n\nОтвет наставника:\n{a[:700]}"
+                          for n, (q, a) in enumerate(turns, 1)))
+    payload = {"model": p["model"], "temperature": 0, "max_tokens": 1500,
                "messages": [{"role": "system", "content": TOPIC_PROMPT}, {"role": "user", "content": user}],
                "response_format": {"type": "json_object"}}
     if "gpt-oss" in p["model"]:
@@ -797,11 +799,13 @@ async def analyze_turn(question, answer, known, language="ru"):
             r = await _async_client().post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=20)
         r.raise_for_status()
         text = clean_reply(r.json()["choices"][0]["message"]["content"] or "")
-        data = json.loads(text[text.find("{"): text.rfind("}") + 1])
+        items = json.loads(text[text.find("{"): text.rfind("}") + 1])["items"]
+        if not isinstance(items, list):
+            raise TypeError("items")
     except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
-        log.info("Тему не определили: %s", type(e).__name__)
+        log.info("Темы не определили: %s", type(e).__name__)
         return None
-    return clean_topic(data)
+    return [t for t in map(clean_topic, items[:len(turns)]) if t]
 
 
 def clean_topic(data):

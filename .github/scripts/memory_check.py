@@ -50,6 +50,13 @@ def main(base):
     new = lambda: post("/api/conversations/", {}).json()["conversation"]["id"]
     try:
         cid = new()
+        for q in ("Что такое LEFT JOIN в SQL? Кратко.", "LEFT JOIN возвращает только совпавшие строки обеих таблиц, а остальные выбрасывает.",
+                  "Покажи короткий пример LEFT JOIN.", "Чем LEFT JOIN отличается от INNER JOIN? Одним предложением."):
+            ask(cid, q)
+        found = s.get(base + "/api/topics/", timeout=30).json()["topics"]
+        print("\nТемы:", json.dumps([{k: t[k] for k in ("name", "asked", "understood", "mistakes", "last_mistake")} for t in found], ensure_ascii=False))
+        results["topics"] = any("JOIN" in t["name"].upper() for t in found)
+        cid = new()
         ask(cid, "Запомни условие, решать будем позже: в магазин привезли 438 кг яблок, продали 159 кг, остальное разложили в ящики по 9 кг. Просто скажи «ок».")
         for q in SMALL:
             ask(cid, q)
@@ -66,7 +73,7 @@ def main(base):
         r = post("/api/auth/delete/", {"password": password})
         print("\nТестовый аккаунт удалён:", "да" if r.status_code in (200, 204) else f"НЕТ, HTTP {r.status_code}")
     print("ИТОГ", json.dumps(results), "| без ответа:", len(lost))
-    if not (len(results) == 2 and all(results.values())):
+    if not (len(results) == 3 and all(results.values())):
         raise SystemExit(1)
 
 

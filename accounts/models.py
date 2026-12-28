@@ -51,6 +51,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     language = models.CharField(max_length=4, choices=Lang.choices, default=Lang.RU)
     goals = models.CharField(max_length=300, blank=True)  # что хочет выучить
     auto_memory = models.BooleanField(default=True)
+    # До какого сообщения вопросы уже разобраны на темы (learning/topics.py)
+    topics_upto = models.BigIntegerField(default=0, db_default=0)
 
     objects = UserManager()
     USERNAME_FIELD = "email"
