@@ -228,7 +228,9 @@ def _error_detail(e):
         return ""
     try:
         err = resp.json().get("error", {})
-        msg = err.get("code") or err.get("message", "") if isinstance(err, dict) else str(err)
+        # Код бывает и просто числом (404, как у OpenRouter) — тогда понятнее текст
+        code = err.get("code") if isinstance(err, dict) else None
+        msg = code if isinstance(code, str) and code else err.get("message", "") if isinstance(err, dict) else str(err)
     except ValueError:
         msg = ""
     return f"HTTP {resp.status_code} {str(msg)[:120]}".strip()
@@ -249,6 +251,10 @@ def status(deep=False):
             text, used = ask_model("Ты помощник. Ответь одним словом.", [{"role": "user", "content": "Скажи: привет"}], only=p)
             item["chat"] = "ok" if text else "error (подробности в логах)"
             item["answered_by"] = used
+            if p["model"].endswith(":free"):
+                item["free"] = [m for m in available_models(p) if m.endswith(":free")]
+                if not text:
+                    item["error"] = spare_error(p)
             if p["name"] == "primary":  # фото и плагины — только у основного; у запасного бережём дневной лимит
                 item["available"] = available_models(p)[:12]
                 item["other"] = other_models(p)
@@ -464,6 +470,15 @@ def vision_candidates():
     p = (providers() or [None])[0]
     have = set(available_models(p)) if p else set()
     return [m for m in names if not have or m in have] or [settings.VISION_MODEL]
+
+
+def spare_error(p):
+    """Для /healthz: почему бесплатная модель не ответила (текст провайдера, без ключей)."""
+    try:
+        r = _post(p, build_payload(p["model"], [{"role": "user", "content": "Привет"}], []))
+        return f"HTTP {r.status_code} {_provider_message(r.text)}"
+    except requests.RequestException as e:
+        return type(e).__name__
 
 
 PROBE_IMAGE = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAApUlEQVR42u3csREAEAxAUZw9FPYfSWGSmEBF47zfp/AuaeWISNpXEAACBAgQIECAAAkQIECAAAECBEiAAN2qngyP1l55Z5/TBjkxQIAAAQIkQIAAAQIECBAgAQIECBAgQIAAARIgQIAAAQIECJAAAQIECBAgQIAECBAgQIAAAQIESIAAAQIECBCg/8o+u7VBgAABAgQIECABAgQIECBAgAAJEKBbLRxECbuTUzYwAAAAAElFTkSuQmCC")
