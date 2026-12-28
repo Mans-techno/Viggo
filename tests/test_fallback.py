@@ -86,3 +86,11 @@ def test_openrouter_is_told_not_to_collect_data():
     from learning import ai
     assert ai.private({"base": "https://openrouter.ai/api/v1"}, {})["provider"] == {"data_collection": "deny"}
     assert "provider" not in ai.private({"base": "https://api.groq.com/openai/v1"}, {})
+
+
+def test_empty_balance_does_not_hurt(settings, monkeypatch):
+    """На счёте запасного провайдера ноль: просто ждём основного, как раньше."""
+    import httpx
+    broke = lambda n, d: httpx.Response(402, json={"error": {"code": 402, "message": "Insufficient credits"}})
+    done, calls, slept, _ = go(settings, monkeypatch, lambda n, d: busy(6) if n == 1 else ok("Основной"), broke)
+    assert done["assistant_message"]["content"] == "Основной" and calls == ["main", "spare", "main"]
