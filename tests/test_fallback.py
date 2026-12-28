@@ -119,3 +119,30 @@ def test_background_work_uses_spare_when_daily_limit_is_over(settings, monkeypat
     # Описание фото умеет только основной: запасного зря не спрашиваем
     asked.clear()
     assert asyncio.run(ai.complete("фото", "текст", model="vision")) is None and asked == ["main.com"]
+
+
+def test_second_model_on_same_key(settings, monkeypatch):
+    """У Groq лимит отдельный на каждую модель: когда у первой он кончился, сразу отвечает вторая."""
+    import httpx
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_API_KEY, settings.MODEL_ID = "https://main.com/v1", "k", "openai/gpt-oss-20b"
+    settings.SECOND_MODEL_ID = "openai/gpt-oss-120b"
+    settings.FALLBACK_API_URL = settings.FALLBACK_MODEL_ID = ""
+    seen = []
+
+    def handler(request):
+        data = json.loads(request.content)
+        if data.get("stream"):
+            seen.append((data["model"], request.headers["authorization"]))
+            return busy(864) if data["model"].endswith("-20b") else ok("Вторая")
+        return httpx.Response(500)
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    cid = post(c, "/api/conversations/").json()["conversation"]["id"]
+    events = read_events(post(c, f"/api/conversations/{cid}/messages/?stream=1", {"content": "Что такое SQL?"}))
+    done = next(e for e in events if e["type"] == "done")
+    assert done["assistant_message"]["content"] == "Вторая" and done["demo"] is False
+    assert seen == [("openai/gpt-oss-20b", "Bearer k"), ("openai/gpt-oss-120b", "Bearer k")]
+    a, b = ai.providers()
+    assert ai.override_key(a) != ai.override_key(b)

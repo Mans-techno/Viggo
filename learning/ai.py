@@ -123,11 +123,18 @@ def _base(url):
     return url if url.endswith("/v1") else url + "/v1"
 
 
+def override_key(p):
+    """Где помним замену снятой модели: у каждой модели своя, даже если провайдер один."""
+    return f"viggo:model-override:{p['base']}:{p['model']}"
+
+
 def providers():
-    """Список настроенных провайдеров по порядку: основной, затем запасной."""
+    """Список настроенных моделей по порядку: основная, вторая у того же провайдера, запасной провайдер."""
     out = []
     for url, key, model, name in (
         (settings.MODEL_API_URL, settings.MODEL_API_KEY, settings.MODEL_ID, "primary"),
+        # Та же компания и ключ, другая модель: лимиты у провайдера отдельные на каждую модель
+        (settings.MODEL_API_URL, settings.MODEL_API_KEY, settings.SECOND_MODEL_ID, "second"),
         (settings.FALLBACK_API_URL, settings.FALLBACK_API_KEY, settings.FALLBACK_MODEL_ID, "fallback"),
     ):
         if url and model:
@@ -339,13 +346,13 @@ def _post(p, payload, stream=False):
 
 def _open(p, messages, history, stream):
     """Запрос к провайдеру; если модель снята — переключаемся на доступную. Возвращает (ответ, модель)."""
-    model = cache.get("viggo:model-override:" + p["base"]) or p["model"]
+    model = cache.get(override_key(p)) or p["model"]
     r = _post(p, build_payload(model, messages, history, stream), stream)
     if r.status_code == 404 and "model" in r.text:
         alt = pick_model(p)
         if alt and alt != model:
             log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
-            cache.set("viggo:model-override:" + p["base"], alt, 3600)
+            cache.set(override_key(p), alt, 3600)
             r.close()
             model = alt
             r = _post(p, build_payload(model, messages, history, stream), stream)
@@ -641,7 +648,7 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
         elif i and vision:  # фото и плагины умеет только основной провайдер
             vision, result["no_vision"] = False, True
         try:
-            model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
+            model = await sync_to_async(cache.get)(override_key(p)) or p["model"]
             strip_reasoning = switched = no_tools = False
             while True:
                 if vision:
@@ -698,7 +705,7 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
                             alt = await sync_to_async(pick_model)(p)
                             if alt and alt != model:
                                 log.warning("Модель %s недоступна у %s, используем %s", model, p["name"], alt)
-                                await sync_to_async(cache.set)("viggo:model-override:" + p["base"], alt, 3600)
+                                await sync_to_async(cache.set)(override_key(p), alt, 3600)
                                 model = alt
                                 continue
                         if r.status_code == 400 and "reasoning" in body and not strip_reasoning:
@@ -822,7 +829,7 @@ async def complete(system, content, model=None, max_tokens=900, effort="low"):
     model — особая модель основного провайдера (для фото); без неё при отказе основного спрашиваем запасного.
     """
     for p in providers()[:1 if model else None]:
-        use = model or await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
+        use = model or await sync_to_async(cache.get)(override_key(p)) or p["model"]
         payload = {"model": use, "temperature": 0, "max_tokens": max_tokens,
                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
         if "gpt-oss" in use:

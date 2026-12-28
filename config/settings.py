@@ -209,6 +209,8 @@ MODEL_API_KEY = os.environ.get("MODEL_API_KEY", "").strip()  # лишний пр
 MODEL_NAME = os.environ.get("MODEL_NAME", "Viggo")  # имя для интерфейса
 MODEL_VERSION = os.environ.get("MODEL_VERSION", "v0.1")
 MODEL_ID = os.environ.get("MODEL_ID", MODEL_NAME).strip()  # id модели у провайдера, напр. llama-3.3-70b-versatile
+# Вторая модель на том же ключе: отвечает, когда у первой кончился лимит. Пусто — выключена
+SECOND_MODEL_ID = os.environ.get("SECOND_MODEL_ID", "").strip()
 # Запасной провайдер: отвечает, если основной недоступен
 FALLBACK_API_URL = os.environ.get("FALLBACK_API_URL", "").strip().rstrip("/")
 FALLBACK_API_KEY = os.environ.get("FALLBACK_API_KEY", "").strip()
