@@ -141,6 +141,9 @@ PREFERRED_MODELS = [
     "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct",
     "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant",
 ]
+# Бесплатные модели запасного провайдера, от лучшей к худшей. Они появляются и исчезают, поэтому список, а не одна
+FREE_MODELS = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "prime-intellect/intellect-4:free",
+               "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-26b-a4b-it:free"]
 SKIP_MODEL_WORDS = ("whisper", "tts", "orpheus", "guard", "safeguard", "embed", "playai")
 
 
@@ -255,6 +258,7 @@ def status(deep=False):
                 item["free"] = [m for m in available_models(p) if m.endswith(":free")]
                 if not text:
                     item["error"] = spare_error(p)
+                    item["try"] = free_probe(p)
             if p["name"] == "primary":  # фото и плагины — только у основного; у запасного бережём дневной лимит
                 item["available"] = available_models(p)[:12]
                 item["other"] = other_models(p)
@@ -470,6 +474,23 @@ def vision_candidates():
     p = (providers() or [None])[0]
     have = set(available_models(p)) if p else set()
     return [m for m in names if not have or m in have] or [settings.VISION_MODEL]
+
+
+def free_probe(p):
+    """Для /healthz, когда бесплатная модель пропала: какие другие отвечают и умеют ли по-таджикски."""
+    out, have = [], available_models(p)
+    for m in [m for m in FREE_MODELS if m in have]:
+        payload = build_payload(m, [{"role": "system", "content": language.RULES["tg"]},
+                                    {"role": "user", "content": "Дар ду ҷумла фаҳмон: тағйирёбанда дар Python чист?"}], [])
+        payload["max_tokens"] = 1500
+        began = time.monotonic()
+        try:
+            r = _post(p, payload)
+            text = clean_reply(r.json()["choices"][0]["message"]["content"]) if r.ok else _provider_message(r.text)
+            out.append({"model": m, "http": r.status_code, "sec": round(time.monotonic() - began, 1), "text": text[:300]})
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
+            out.append({"model": m, "http": type(e).__name__})
+    return out
 
 
 def spare_error(p):
