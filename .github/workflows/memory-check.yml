@@ -1,0 +1,25 @@
+name: memory-check
+
+# Помнит ли Viggo начало длинного чата и фото. Запуск вручную: Actions → memory-check.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Адрес сервера Viggo"
+        required: true
+        default: "https://viggo-blue.vercel.app"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3 pillow
+      - env:
+          PYTHONIOENCODING: utf-8
+          URL: ${{ github.event.inputs.url }}
+        run: python .github/scripts/memory_check.py "$URL"

@@ -16,7 +16,7 @@ from .plugins import prompt_lines as plugin_prompt_lines
 
 log = logging.getLogger("viggo.ai")
 
-HISTORY_LIMIT = 20
+HISTORY_LIMIT = 40  # больше сообщений модели не отправляем никогда; что именно отправить, решает recall.window
 MAX_FACTS = 40
 
 LEVELS = {"beginner": "начинающий", "intermediate": "средний", "advanced": "продвинутый"}
@@ -39,6 +39,10 @@ def build_system_prompt(user, facts, topics=(), lang=None):
         "например: «Отлично, спасибо! А ты как? Что сегодня разберём?». Не рассказывай, кто ты и что умеешь.",
         "Если сообщение короткое или непонятное («что?», «не вышло», «а?»), посмотри, о чём шла речь, и ответь по смыслу; если всё равно "
         "неясно — коротко переспроси. Никогда не повторяй свой прошлый ответ.",
+        "Это один непрерывный диалог. Перед ответом вспомни, какую тему, задачу, файл или фото вы разбираете. «Это», «он», «второй шаг», "
+        "«дальше», «ещё пример», «почему?», «да», «давай» относятся к последнему, о чём шла речь, или к твоему последнему вопросу. "
+        "Числа, условия и обозначения бери из диалога, не меняй их и не проси прислать то, что ученик уже прислал. "
+        "Новую тему начинай, только если её начал ученик.",
         f"Только если спрашивают именно о создателе (кто тебя создал, кто автор, чья разработка), отвечай от первого "
         f"лица о себе, начиная словами «Меня создал {settings.VIGGO_CREATOR}» (не «тебя создал» — создали тебя, Viggo, "
         "а не ученика), и коротко, тепло расскажи о нём своими словами, 2–4 предложения. "
@@ -268,10 +272,16 @@ SMALL_TALK_RE = re.compile(r"^\W*(привет|здравствуй|салом|�
                            r"как дела|hi|hello|thanks|ok)\b", re.I)
 
 
+def asked_student(history):
+    """Закончил ли Viggo прошлый ответ вопросом: тогда «ок» и «хорошо» — это ответ на него, а не болтовня."""
+    prev = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), "")
+    return "?" in prev[-200:]
+
+
 def reasoning_effort(history):
     """Сколько модели думать перед ответом. На приветствия — мало (быстро), на учебные вопросы — средне (точнее)."""
     last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-    if len(last) < 60 and SMALL_TALK_RE.search(last) and not HARD_RE.search(last):
+    if len(last) < 60 and SMALL_TALK_RE.search(last) and not HARD_RE.search(last) and not asked_student(history):
         return "low"
     return "medium"
 
@@ -324,7 +334,15 @@ def ask_model(system_prompt, history):
     messages = [{"role": "system", "content": system_prompt}] + history[-HISTORY_LIMIT:]
     for p in providers():
         try:
-            r, model = _open(p, messages, history, stream=False)
+            while True:
+                try:
+                    r, model = _open(p, messages, history, stream=False)
+                    break
+                except requests.HTTPError as e:
+                    shorter = shorten(messages) if e.response is not None and too_long(e.response.status_code, e.response.text) else None
+                    if not shorter:
+                        raise
+                    messages = shorter
             text = clean_reply(r.json()["choices"][0]["message"]["content"])
             if text:
                 cache.set(STATUS_CACHE_KEY, True, STATUS_TTL)
@@ -335,6 +353,17 @@ def ask_model(system_prompt, history):
     if is_configured():
         cache.set(STATUS_CACHE_KEY, False, STATUS_TTL)
     return None, ""
+
+
+def too_long(status, body):
+    """Провайдер отказался, потому что переписка не помещается."""
+    return status == 413 or (status == 400 and ("context_length" in body or "reduce the length" in body))
+
+
+def shorten(messages):
+    """Подсказка и новая половина переписки: лучше ответить с частью контекста, чем не ответить. None — короче некуда."""
+    rest = messages[1:]
+    return messages[:1] + rest[len(rest) // 2:] if len(rest) > 1 else None
 
 
 class ThinkFilter:
@@ -570,6 +599,10 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
                             if not vision_models:  # ни одна модель не приняла фото — отвечаем без него
                                 vision, result["no_vision"] = False, True
                             continue
+                        if not vision and too_long(r.status_code, body) and shorten(base_messages):
+                            log.warning("Переписка не поместилась у %s, укорачиваем", p["name"])
+                            base_messages = shorten(base_messages)
+                            continue
                         if r.status_code == 404 and "model" in body and not switched:
                             switched = True
                             alt = await sync_to_async(pick_model)(p)
@@ -674,6 +707,35 @@ TOPIC_PROMPT = (
     "общепринятые термины (JOIN, map, Present Perfect) можно оставить как есть. "
     "Если подходящая тема уже есть в списке известных тем ученика — верни точно такое же название, не создавай новую."
 )
+
+
+async def complete(system, content, model=None, max_tokens=900, effort="low"):
+    """Один служебный запрос без потока (конспект диалога, описание фото). Текст или None; исключений не бросает."""
+    p = next(iter(providers()), None)
+    if not p:
+        return None
+    model = model or await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
+    payload = {"model": model, "temperature": 0, "max_tokens": max_tokens,
+               "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
+    if "gpt-oss" in model:
+        payload["reasoning_effort"], payload["include_reasoning"] = effort, False
+    elif "qwen3" in model:
+        payload["reasoning_effort"] = "none"
+    try:
+        url = p["base"] + "/chat/completions"
+        r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
+        if r.status_code == 400 and "reasoning" in r.text:
+            payload.pop("reasoning_effort", None)
+            payload.pop("include_reasoning", None)
+            r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
+        r.raise_for_status()
+        choice = r.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            return None  # обрезанный текст хуже, чем никакой: попробуем в следующий раз
+        return clean_reply(choice["message"]["content"]) or None
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
+        log.info("Служебный запрос не удался: %s", type(e).__name__)
+        return None
 
 
 LANG_NAMES = {"ru": "русский", "en": "английский", "tg": "таджикский", "uz": "узбекский"}

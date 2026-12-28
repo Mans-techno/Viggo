@@ -6,6 +6,10 @@ class Conversation(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="conversations")
     title = models.CharField(max_length=80, blank=True)
     subject = models.CharField(max_length=40, blank=True)  # тема диалога: программирование, математика...
+    # Конспект старой части диалога: модель видит его вместо сообщений, которые уже не помещаются (learning/recall.py).
+    # db_default — чтобы предыдущая версия сайта могла создавать диалоги, пока новая ещё выкладывается
+    summary = models.TextField(blank=True, default="", db_default="")
+    summary_upto = models.BigIntegerField(default=0, db_default=0)  # id последнего сообщения, вошедшего в конспект
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -92,7 +96,7 @@ class Attachment(models.Model):
     mime = models.CharField(max_length=100)
     size = models.PositiveIntegerField()
     data = models.BinaryField(null=True, blank=True)  # только фото (уже сжатое на устройстве)
-    text = models.TextField(blank=True)  # текст из файла — его видит модель
+    text = models.TextField(blank=True)  # текст из файла или описание фото — его видит модель
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

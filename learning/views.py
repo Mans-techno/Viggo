@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, daily, language, limits, onboarding, plugins, subjects
+from . import ai, daily, language, limits, onboarding, plugins, recall, subjects
 from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -164,10 +164,9 @@ def context_for(conv, user):
     facts = list(user.memory.values_list("text", flat=True))
     user._topics = list(user.topics.filter(IMPORTANT_TOPIC)[:60])  # только важные темы — для подсказки модели
     user._known = list(user.topics.values_list("name", flat=True)[:80])  # все названия — чтобы не плодить дубли
-    # Демо-ответы в контекст модели не попадают
-    recent = list(conv.messages.filter(is_demo=False).prefetch_related("attachments")
-                  .order_by("-created_at", "-id")[: ai.HISTORY_LIMIT])[::-1]
+    recent = recall.window(conv)
     history = [{"role": m.role, "content": with_files(m, full=(i == len(recent) - 1))} for i, m in enumerate(recent)]
+    user._recent = recent
     return facts, history
 
 
@@ -176,7 +175,8 @@ def with_files(msg, full):
     parts = [msg.content] if msg.content else []
     for a in msg.attachments.all():
         if a.kind == "image":
-            parts.append(f"[Фото «{a.name}»]")
+            # Само фото модель видит один раз, дальше — его описание (recall.describe_photos)
+            parts.append(f"[Фото «{a.name}»]" + (f"\nЧто на фото:\n```\n{a.text}\n```" if a.text else ""))
         elif a.text:
             limit = 12000 if full else 2000
             body = a.text if len(a.text) <= limit else a.text[:limit] + "\n…(дальше файл обрезан)"
@@ -201,8 +201,9 @@ def stream_answer(conv, user, user_msg, learned):
     """
     facts, history = context_for(conv, user)
     lang = language.reply_language(history, user.language)
-    system = ai.build_system_prompt(user, facts, user._topics, lang)
-    images = image_urls(user_msg)
+    system = recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv)
+    photo_msg = recall.photo_message(user._recent, user_msg)
+    images = image_urls(photo_msg) if photo_msg else []
     start = {"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned}  # БД — до асинхронной части
 
     def line(obj):
@@ -234,7 +235,13 @@ def stream_answer(conv, user, user_msg, learned):
             log.exception("Поток ответа прервался")
         payload = await sync_to_async(save)(parts, result)
         yield line({"type": "done", **payload})
-        # После ответа (ученик уже видит его целиком) — отмечаем тему в памяти ученика
+        # После ответа (ученик уже видит его целиком) — готовим память диалога к следующему вопросу
+        if not payload["demo"]:
+            try:
+                await asyncio.wait_for(recall.after_answer(conv, photo_msg if images else None), 30)
+            except Exception:
+                log.warning("Не удалось обновить память диалога", exc_info=True)
+        # …и отмечаем тему в памяти ученика
         if user.auto_memory and not payload["demo"]:
             try:
                 known = user._known
@@ -255,7 +262,8 @@ def answer_for(conv, user):
     """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
     facts, history = context_for(conv, user)
     lang = language.reply_language(history, user.language)
-    reply, model_id = ai.ask_in_language(ai.build_system_prompt(user, facts, user._topics, lang), history, lang)
+    reply, model_id = ai.ask_in_language(
+        recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv), history, lang)
     demo = reply is None
     if demo:
         reply = ai.demo_reply(user, facts)
