@@ -355,6 +355,29 @@ def ask_model(system_prompt, history):
     return None, ""
 
 
+WAIT_MAX = 20     # сколько секунд готовы ждать, пока у провайдера освободится лимит на минуту
+WAIT_TOTAL = 28   # …и сколько всего за один ответ (сервер работает не дольше минуты)
+LIMIT_RE = re.compile(r"\((TPM|RPM|TPD|RPD|ASPH)\):\s*Limit\s*(\d+)", re.I)
+
+
+def retry_wait(status, headers, body):
+    """Сколько секунд подождать после отказа «слишком часто» (429). None — ждать бесполезно или слишком долго."""
+    if status != 429:
+        return None
+    wait = None
+    try:
+        wait = float(headers.get("retry-after", ""))
+    except ValueError:
+        m = re.search(r"try again in (?:(\d+)m)?([\d.]+)(ms|s)", body or "")
+        if m:
+            wait = int(m.group(1) or 0) * 60 + float(m.group(2).rstrip(".")) / (1000 if m.group(3) == "ms" else 1)
+    if wait is None:
+        wait = 5
+    found = LIMIT_RE.search(body or "")
+    log.warning("Лимит провайдера: %s, ждать %.1f с", " ".join(found.groups()) if found else "неизвестный", wait)
+    return wait + 0.5 if wait <= WAIT_MAX else None
+
+
 def too_long(status, body):
     """Провайдер отказался, потому что переписка не помещается."""
     return status == 413 or (status == 400 and ("context_length" in body or "reduce the length" in body))
@@ -558,7 +581,8 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
     vision = bool(vision_models)
     if images and not vision:
         result["no_vision"] = True
-    for p in providers():
+    waited, chain = 0, providers()
+    for p in chain:
         sent, model = False, p["model"]
         try:
             model = await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
@@ -599,6 +623,12 @@ async def astream_model(system_prompt, history, result, images=None, tools=None)
                             if not vision_models:  # ни одна модель не приняла фото — отвечаем без него
                                 vision, result["no_vision"] = False, True
                             continue
+                        if p is chain[-1]:  # запасного провайдера нет: подождать пару секунд лучше, чем остаться без ответа
+                            wait = retry_wait(r.status_code, r.headers, body)
+                            if wait and waited + wait <= WAIT_TOTAL:
+                                waited += wait
+                                await asyncio.sleep(wait)
+                                continue
                         if not vision and too_long(r.status_code, body) and shorten(base_messages):
                             log.warning("Переписка не поместилась у %s, укорачиваем", p["name"])
                             base_messages = shorten(base_messages)
@@ -727,6 +757,10 @@ async def complete(system, content, model=None, max_tokens=900, effort="low"):
         if r.status_code == 400 and "reasoning" in r.text:
             payload.pop("reasoning_effort", None)
             payload.pop("include_reasoning", None)
+            r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
+        wait = retry_wait(r.status_code, r.headers, r.text)
+        if wait:
+            await asyncio.sleep(wait)
             r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
         r.raise_for_status()
         choice = r.json()["choices"][0]

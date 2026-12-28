@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SMALL = ["Сколько будет 12 * 3?", "А 100 / 4?", "Столица Франции?", "Что такое переменная? Одним предложением.", "7 в квадрате?",
          "Сколько минут в часе?", "Как по-английски «книга»?", "Корень из 81?", "Что такое цикл? Одним предложением.",
-         "Сколько дней в неделе?", "15% от 200?"]
+         "Сколько дней в неделе?", "15% от 200?", "Что такое функция? Одним предложением.", "Сколько граммов в килограмме?", "9 * 8?"]
 
 
 def picture():
@@ -35,14 +35,16 @@ def main(base):
     r = post("/api/auth/register/", {"name": "Проверка памяти", "email": f"viggo-memory-check-{secrets.token_hex(4)}@example.com", "password": password})
     if r.status_code not in (200, 201):
         raise SystemExit(f"Регистрация не прошла: HTTP {r.status_code} {r.text[:200]}")
-    results = {}
+    results, lost = {}, []
 
     def ask(cid, text, **extra):
         r = post(f"/api/conversations/{cid}/messages/?stream=1", {"content": text, **extra})
         done = next((e for e in map(json.loads, filter(None, r.text.splitlines())) if e.get("type") == "done"), None) if r.ok else None
         answer = done["assistant_message"]["content"] if done and not done.get("demo") else f"(нет ответа: HTTP {r.status_code})"
+        if answer.startswith("(нет ответа"):
+            lost.append(text)
         print(f"\n> {text}\n{answer[:500]}")
-        time.sleep(4)
+        time.sleep(8)  # примерно как живой ученик
         return answer
 
     new = lambda: post("/api/conversations/", {}).json()["conversation"]["id"]
@@ -63,7 +65,7 @@ def main(base):
     finally:
         r = post("/api/auth/delete/", {"password": password})
         print("\nТестовый аккаунт удалён:", "да" if r.status_code in (200, 204) else f"НЕТ, HTTP {r.status_code}")
-    print("ИТОГ", json.dumps(results))
+    print("ИТОГ", json.dumps(results), "| без ответа:", len(lost))
     if not (len(results) == 2 and all(results.values())):
         raise SystemExit(1)
 

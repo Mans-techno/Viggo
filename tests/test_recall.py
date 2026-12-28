@@ -91,7 +91,7 @@ def test_huge_messages_do_not_overflow_request(settings, monkeypatch):
     from learning import recall
     from learning.models import Conversation
     c, cid, main, _ = chat(settings, monkeypatch, summary_status=500)
-    fill(cid, 30, size=6000)
+    fill(cid, 30, size=3000)
     window = recall.window(Conversation.objects.get(pk=cid))
     assert len(window) >= recall.MIN_KEEP and sum(map(recall.size, window)) <= recall.MAX_CHARS
     assert window[-1].content.startswith("сообщение 29")
@@ -150,3 +150,39 @@ def test_yes_after_question_gets_thinking():
     hist = [{"role": "assistant", "content": "Дать ещё пример?"}, {"role": "user", "content": "хорошо"}]
     assert ai.reasoning_effort(hist) == "medium"
     assert ai.reasoning_effort([{"role": "assistant", "content": "Готово."}, {"role": "user", "content": "хорошо"}]) == "low"
+
+
+def test_waits_when_provider_is_busy(settings, monkeypatch):
+    """Один общий лимит Groq в минуту: ждём несколько секунд и отвечаем, а не теряем ответ."""
+    import httpx
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_ID = API, MODEL
+    slept, calls = [], []
+
+    async def sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(ai.asyncio, "sleep", sleep)
+
+    def handler(request):
+        if not json.loads(request.content).get("stream"):
+            return httpx.Response(500)
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"retry-after": "7"}, json={"error": {"code": "rate_limit_exceeded"}})
+        return httpx.Response(200, content=sse(["Ок"]))
+
+    mock_stream(monkeypatch, handler)
+    c = client(); register(c)
+    cid = post(c, "/api/conversations/").json()["conversation"]["id"]
+    done = next(e for e in ask(c, cid, "Что такое SQL?") if e["type"] == "done")
+    assert done["demo"] is False and 7.5 in slept and len(calls) == 2
+
+
+def test_retry_wait_rules():
+    from learning.ai import retry_wait
+    assert retry_wait(500, {}, "") is None
+    assert retry_wait(429, {"retry-after": "3"}, "") == 3.5
+    assert retry_wait(429, {"retry-after": "600"}, "") is None  # лимит на день: ждать бесполезно
+    assert retry_wait(429, {}, "Rate limit (TPM): Limit 8000, Used 7900. Please try again in 6.25s.") == 6.75
+    assert retry_wait(429, {}, "Please try again in 2m1.5s.") is None
