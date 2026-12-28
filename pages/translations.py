@@ -418,9 +418,9 @@ TEXTS = {
     "Кому передаются сообщения": (
         "Who receives the messages",
         "Паёмҳо ба кӣ фиристода мешаванд"),
-    "Чтобы получить ответ, текст диалога и сохранённые факты отправляются модели. Сейчас это наша модель или временно внешний сервис с открытой моделью (Groq, а когда он занят — OpenRouter, где мы разрешаем только тех поставщиков, которые не собирают данные). Имя и email модели не передаются, кроме случаев, когда ты сам пишешь их в сообщении.": (
-        "To get an answer, the chat text and saved facts are sent to the model. At the moment this is our model or, temporarily, an external service with an open model (Groq, or OpenRouter when Groq is busy; there we allow only providers that do not collect data). Your name and email are not passed to the model unless you write them in a message yourself.",
-        "Барои гирифтани ҷавоб матни сӯҳбат ва маълумоти нигоҳдошташуда ба модел фиристода мешаванд. Ҳоло ин модели мо ё муваққатан хидмати берунӣ бо модели кушода аст (Groq, ва ҳангоми банд будани он — OpenRouter; он ҷо мо танҳо ба провайдерҳое иҷозат медиҳем, ки маълумот ҷамъ намекунанд). Ном ва email ба модел дода намешаванд, ба истиснои ҳолатҳое, ки худат онҳоро дар паём менависӣ."),
+    "Чтобы получить ответ, текст диалога и сохранённые факты отправляются модели. Сейчас это наша модель или временно внешний сервис с открытой моделью (Groq). Имя и email модели не передаются, кроме случаев, когда ты сам пишешь их в сообщении.": (
+        "To get an answer, the chat text and saved facts are sent to the model. At the moment this is our model or, temporarily, an external service with an open model (Groq). Your name and email are not passed to the model unless you write them in a message yourself.",
+        "Барои гирифтани ҷавоб матни сӯҳбат ва маълумоти нигоҳдошташуда ба модел фиристода мешаванд. Ҳоло ин модели мо ё муваққатан хидмати берунӣ бо модели кушода (Groq) аст. Ном ва email ба модел дода намешаванд, ба истиснои ҳолатҳое, ки худат онҳоро дар паём менависӣ."),
     "Как удалить": (
         "How to delete",
         "Чӣ тавр нест кардан мумкин аст"),
