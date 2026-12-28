@@ -24,7 +24,7 @@ def picture():
     return buf.getvalue()
 
 
-def main(base):
+def main(base, only_topics=False):
     base = base.rstrip("/")
     s = requests.Session()
     s.headers.update({"Referer": base + "/", "Origin": base})
@@ -56,6 +56,8 @@ def main(base):
         found = s.get(base + "/api/topics/", timeout=30).json()["topics"]
         print("\nТемы:", json.dumps([{k: t[k] for k in ("name", "asked", "understood", "mistakes", "last_mistake")} for t in found], ensure_ascii=False))
         results["topics"] = any("JOIN" in t["name"].upper() for t in found)
+        if only_topics:  # короткая проверка: у провайдера модели всего 100 запросов в день на всех учеников
+            raise StopIteration
         cid = new()
         ask(cid, "Запомни условие, решать будем позже: в магазин привезли 438 кг яблок, продали 159 кг, остальное разложили в ящики по 9 кг. Просто скажи «ок».")
         for q in SMALL:
@@ -69,13 +71,15 @@ def main(base):
         ask(cid, "Спасибо!")
         a = ask(cid, "Какое точно уравнение было на фото?")
         results["photo"] = all(x in a.replace(" ", "") for x in ("7x", "12", "61"))
+    except StopIteration:
+        pass
     finally:
         r = post("/api/auth/delete/", {"password": password})
         print("\nТестовый аккаунт удалён:", "да" if r.status_code in (200, 204) else f"НЕТ, HTTP {r.status_code}")
     print("ИТОГ", json.dumps(results), "| без ответа:", len(lost))
-    if not (len(results) == 3 and all(results.values())):
+    if not (len(results) == (1 if only_topics else 3) and all(results.values())):
         raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "topics" in sys.argv[2:])

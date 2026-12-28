@@ -8,6 +8,10 @@ on:
         description: "Адрес сервера Viggo"
         required: true
         default: "https://viggo-blue.vercel.app"
+      mode:
+        description: "topics — короткая (≈5 запросов к модели), full — полная (≈25, лимит на всех 100 в день)"
+        required: true
+        default: "topics"
 
 jobs:
   check:
@@ -22,4 +26,5 @@ jobs:
       - env:
           PYTHONIOENCODING: utf-8
           URL: ${{ github.event.inputs.url }}
-        run: python .github/scripts/memory_check.py "$URL"
+          MODE: ${{ github.event.inputs.mode }}
+        run: python .github/scripts/memory_check.py "$URL" "$MODE"

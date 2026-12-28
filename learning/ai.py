@@ -800,37 +800,43 @@ TOPIC_PROMPT = (
 )
 
 
+async def _side_request(p, payload, optional=("reasoning_effort", "include_reasoning")):
+    """Служебный запрос к одному провайдеру: сам убирает непонятные ему параметры и пережидает короткий лимит. Бросает исключение при отказе."""
+    url = p["base"] + "/chat/completions"
+    payload = private(p, payload)
+    r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=20)
+    if r.status_code == 400:
+        payload = {k: v for k, v in payload.items() if k not in optional}
+        r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=20)
+    wait = retry_wait(r.status_code, r.headers, r.text)
+    if wait and wait <= 8:
+        await asyncio.sleep(wait)
+        r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=20)
+    r.raise_for_status()
+    return r.json()["choices"][0]
+
+
 async def complete(system, content, model=None, max_tokens=900, effort="low"):
-    """Один служебный запрос без потока (конспект диалога, описание фото). Текст или None; исключений не бросает."""
-    p = next(iter(providers()), None)
-    if not p:
-        return None
-    model = model or await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
-    payload = {"model": model, "temperature": 0, "max_tokens": max_tokens,
-               "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
-    if "gpt-oss" in model:
-        payload["reasoning_effort"], payload["include_reasoning"] = effort, False
-    elif "qwen3" in model:
-        payload["reasoning_effort"] = "none"
-    try:
-        url = p["base"] + "/chat/completions"
-        r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
-        if r.status_code == 400 and "reasoning" in r.text:
-            payload.pop("reasoning_effort", None)
-            payload.pop("include_reasoning", None)
-            r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
-        wait = retry_wait(r.status_code, r.headers, r.text)
-        if wait:
-            await asyncio.sleep(wait)
-            r = await _async_client().post(url, json=payload, headers=_headers(p), timeout=25)
-        r.raise_for_status()
-        choice = r.json()["choices"][0]
-        if choice.get("finish_reason") == "length":
-            return None  # обрезанный текст хуже, чем никакой: попробуем в следующий раз
-        return clean_reply(choice["message"]["content"]) or None
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
-        log.info("Служебный запрос не удался: %s", type(e).__name__)
-        return None
+    """Один служебный запрос без потока (конспект диалога, описание фото). Текст или None; исключений не бросает.
+
+    model — особая модель основного провайдера (для фото); без неё при отказе основного спрашиваем запасного.
+    """
+    for p in providers()[:1 if model else None]:
+        use = model or await sync_to_async(cache.get)("viggo:model-override:" + p["base"]) or p["model"]
+        payload = {"model": use, "temperature": 0, "max_tokens": max_tokens,
+                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
+        if "gpt-oss" in use:
+            payload["reasoning_effort"], payload["include_reasoning"] = effort, False
+        elif "qwen3" in use:
+            payload["reasoning_effort"] = "none"
+        try:
+            choice = await _side_request(p, payload)
+            if choice.get("finish_reason") == "length":
+                return None  # обрезанный текст хуже, чем никакой: попробуем в следующий раз
+            return clean_reply(choice["message"]["content"]) or None
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
+            log.info("Служебный запрос не удался у %s: %s", p["name"], type(e).__name__)
+    return None
 
 
 LANG_NAMES = {"ru": "русский", "en": "английский", "tg": "таджикский", "uz": "узбекский"}
@@ -838,34 +844,29 @@ LANG_NAMES = {"ru": "русский", "en": "английский", "tg": "та�
 
 async def analyze_turns(turns, known, language="ru"):
     """turns: [(вопрос, ответ)]. Темы этих вопросов — список dict (может быть пустым) или None, если не вышло. Исключений не бросает."""
-    p = next(iter(providers()), None)
-    if not p or not turns:
+    if not turns:
         return None
     user = (f"Язык ученика: {LANG_NAMES.get(language, 'русский')}\n"
             f"Известные темы ученика: {', '.join(known[:60]) or 'пока нет'}\n\n"
             + "\n\n".join(f"=== {n} ===\nВопрос ученика:\n{q[:1000]}\n\nОтвет наставника:\n{a[:700]}"
                           for n, (q, a) in enumerate(turns, 1)))
-    payload = {"model": p["model"], "temperature": 0, "max_tokens": 1500,
-               "messages": [{"role": "system", "content": TOPIC_PROMPT}, {"role": "user", "content": user}],
-               "response_format": {"type": "json_object"}}
-    if "gpt-oss" in p["model"]:
-        payload["reasoning_effort"] = "low"
-        payload["include_reasoning"] = False
-    try:
-        r = await _async_client().post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=20)
-        if r.status_code == 400:  # провайдер не понял формат или параметры — пробуем попроще
-            for k in ("response_format", "reasoning_effort", "include_reasoning"):
-                payload.pop(k, None)
-            r = await _async_client().post(p["base"] + "/chat/completions", json=payload, headers=_headers(p), timeout=20)
-        r.raise_for_status()
-        text = clean_reply(r.json()["choices"][0]["message"]["content"] or "")
-        items = json.loads(text[text.find("{"): text.rfind("}") + 1])["items"]
-        if not isinstance(items, list):
-            raise TypeError("items")
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
-        log.info("Темы не определили: %s", type(e).__name__)
-        return None
-    return [t for t in map(clean_topic, items[:len(turns)]) if t]
+    for p in providers():
+        payload = {"model": p["model"], "temperature": 0, "max_tokens": 1500,
+                   "messages": [{"role": "system", "content": TOPIC_PROMPT}, {"role": "user", "content": user}],
+                   "response_format": {"type": "json_object"}}
+        if "gpt-oss" in p["model"]:
+            payload["reasoning_effort"] = "low"
+            payload["include_reasoning"] = False
+        try:
+            choice = await _side_request(p, payload, ("response_format", "reasoning_effort", "include_reasoning"))
+            text = clean_reply(choice["message"]["content"] or "")
+            items = json.loads(text[text.find("{"): text.rfind("}") + 1])["items"]
+            if not isinstance(items, list):
+                raise TypeError("items")
+            return [t for t in map(clean_topic, items[:len(turns)]) if t]
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:
+            log.info("Темы не определили у %s: %s", p["name"], type(e).__name__)
+    return None
 
 
 def clean_topic(data):

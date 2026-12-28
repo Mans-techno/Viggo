@@ -94,3 +94,28 @@ def test_empty_balance_does_not_hurt(settings, monkeypatch):
     broke = lambda n, d: httpx.Response(402, json={"error": {"code": 402, "message": "Insufficient credits"}})
     done, calls, slept, _ = go(settings, monkeypatch, lambda n, d: busy(6) if n == 1 else ok("Основной"), broke)
     assert done["assistant_message"]["content"] == "Основной" and calls == ["main", "spare", "main"]
+
+
+def test_background_work_uses_spare_when_daily_limit_is_over(settings, monkeypatch):
+    """Дневной лимит основного кончился: конспект и темы делает запасной, иначе память чата перестала бы работать."""
+    import asyncio
+    import httpx
+    from learning import ai
+    settings.MODEL_API_URL, settings.MODEL_ID = "https://main.com/v1", "openai/gpt-oss-20b"
+    settings.FALLBACK_API_URL, settings.FALLBACK_API_KEY, settings.FALLBACK_MODEL_ID = "https://spare.com/v1", "k", "openai/gpt-oss-20b"
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        if request.url.host == "main.com":
+            return busy(864)
+        content = '{"items": [{"topic": "JOIN", "subject": "sql", "signal": "asked", "mistake": ""}]}'
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    mock_stream(monkeypatch, handler)
+    assert "JOIN" in asyncio.run(ai.complete("конспект", "текст"))
+    assert asyncio.run(ai.analyze_turns([("Что такое JOIN?", "…")], []))[0]["topic"] == "JOIN"
+    assert asked == ["main.com", "spare.com"] * 2
+    # Описание фото умеет только основной: запасного зря не спрашиваем
+    asked.clear()
+    assert asyncio.run(ai.complete("фото", "текст", model="vision")) is None and asked == ["main.com"]

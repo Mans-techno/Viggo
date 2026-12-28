@@ -50,7 +50,7 @@ def test_four_questions_make_one_request(settings, monkeypatch):
 def test_failed_batch_is_retried(settings, monkeypatch):
     import httpx
     from learning.models import TopicProgress
-    c, cid, side, ask = setup_chat(settings, monkeypatch, lambda n: httpx.Response(429) if n == 1 else items(*["asked"] * 5))
+    c, cid, side, ask = setup_chat(settings, monkeypatch, lambda n: httpx.Response(503) if n == 1 else items(*["asked"] * 5))
     for i in range(4):
         ask(f"Вопрос номер {i}")
     assert len(side) == 1 and not TopicProgress.objects.exists()
