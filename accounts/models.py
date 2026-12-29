@@ -33,6 +33,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         DETAILED = "detailed", "Подробно с примерами"
 
     class Lang(models.TextChoices):
+        AUTO = "auto", "На каком пишу"
         RU = "ru", "Русский"
         EN = "en", "English"
         TG = "tg", "Тоҷикӣ"
@@ -48,7 +49,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Настройки обучения
     level = models.CharField(max_length=16, choices=Level.choices, default=Level.BEGINNER)
     answer_style = models.CharField(max_length=16, choices=Style.choices, default=Style.STEPS)
-    language = models.CharField(max_length=4, choices=Lang.choices, default=Lang.RU)
+    language = models.CharField(max_length=4, choices=Lang.choices, default=Lang.AUTO)
     goals = models.CharField(max_length=300, blank=True)  # что хочет выучить
     auto_memory = models.BooleanField(default=True)
     # До какого сообщения вопросы уже разобраны на темы (learning/topics.py)

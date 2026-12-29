@@ -1,8 +1,8 @@
 """На каком языке отвечать ученику.
 
 Решает код, а не модель: небольшие модели путаются, когда подсказка на русском, а диалог на разных языках.
-Порядок: просьба ученика («отвечай на таджикском») → язык последнего сообщения → язык прошлых сообщений
-(если последнее — код или «ок») → язык из настроек.
+Порядок: просьба ученика («отвечай на таджикском») → язык, выбранный в настройках.
+Если в настройках «Авто»: язык последнего сообщения → язык прошлых сообщений (если последнее — код или «ок») → русский.
 """
 import re
 
@@ -106,8 +106,8 @@ def requested(text):
     return next((code for code, rx in REQUESTS.items() if rx.search(clean)), None)
 
 
-def reply_language(history, default="ru"):
-    """history: [{'role', 'content'}] от старых к новым."""
+def reply_language(history, setting="auto"):
+    """history: [{'role', 'content'}] от старых к новым. setting — «Язык ответов» из настроек ученика."""
     texts = [m["content"] for m in history if m["role"] == "user" and isinstance(m["content"], str)][::-1]
     langs = [detect(t) for t in texts]
     for i, text in enumerate(texts):
@@ -117,12 +117,13 @@ def reply_language(history, default="ru"):
             if all(lang in (None, asked, langs[i]) for lang in langs[:i]):
                 return asked
             break
+    if setting in ("ru", "en", "tg"):
+        return setting  # ученик выбрал язык сам: отвечаем на нём, на каком бы языке он ни писал
     known = next((lang for lang in langs if lang), None)
     if known:
         return known
-    default = default or "ru"
-    # Одни незнакомые слова (сленг, сокращения): пусть язык поймёт модель, а настройка — только запасной вариант
-    return "auto-" + default if texts and default in ("ru", "en") and re.search(r"[а-яё]{3}", " ".join(words(texts[0]))) else default
+    # Одни незнакомые слова (сленг, сокращения): пусть язык поймёт сама модель
+    return "auto-ru" if texts and re.search(r"[а-яё]{3}", " ".join(words(texts[0]))) else "ru"
 
 
 RULES = {

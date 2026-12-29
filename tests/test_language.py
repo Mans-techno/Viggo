@@ -44,8 +44,19 @@ def test_follows_last_message_and_context():
     assert pick(chat("42"), "tg") == "tg"  # не понять — берём настройку
 
 
+def test_chosen_language_beats_message_language():
+    pick = language.reply_language
+    for code in ("ru", "en", "tg"):
+        for text in ("Что такое массив?", "What is a variable?", "Массив чист?", "SELECT 1", "Бнгш крд"):
+            assert pick(chat(text), code) == code
+    # прямая просьба в чате сильнее настройки
+    assert pick(chat("Отвечай на английском, что такое массив?"), "tg") == "en"
+    # «Авто» — как пишет ученик
+    assert pick(chat("What is a variable?"), "auto") == "en"
+
+
 def test_unknown_words_are_left_to_model():
-    lang = language.reply_language(chat("Бнгш крд"), "ru")
+    lang = language.reply_language(chat("Бнгш крд"), "auto")
     assert lang == "auto-ru" and "по-таджикски" in language.rule(lang) and "русском" in language.rule(lang)
     assert not language.can_check(chat("Бнгш крд"), lang)
     assert language.with_note(chat("Бнгш крд"), lang)[-1]["content"].endswith(language.NOTES["other"])
