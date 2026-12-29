@@ -591,6 +591,7 @@
       li.appendChild(s); li.appendChild(b); list.appendChild(li);
     });
     facts.slice(0, 8).forEach(function (f) { chips.appendChild(el('li', null, f.text)); });
+    dispatchEvent(new CustomEvent('viggo:facts', { detail: facts.length }));  // счётчик в настройках
   }
   function loadFacts() {
     return Viggo.get('/api/memory/').then(function (r) { if (r.ok) { facts = r.data.facts || []; renderFacts(); } });
@@ -671,6 +672,7 @@
     closeSide(); openConv(null);
     setTimeout(function () { input.value = text; autosize(); input.focus(); }, 0);
   };
+  window.ViggoChat.loadFacts = loadFacts;  // память очистили в настройках — обновляем список и панель
   updateSend();  // при старте видна одна кнопка: микрофон
   var startId = savedConv();
   // На сайте профиль берём с сервера, в приложении он уже есть после входа

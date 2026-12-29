@@ -265,12 +265,12 @@
           <details><summary>Как задать вопрос, чтобы ответ был лучше?</summary><p>Напиши, что именно непонятно и что ты уже пробовал. Если решаешь задачу сам, попроси подсказку вместо готового ответа. Не понравился ответ — нажми «Ответить заново» или 👎, понравился — 👍: так Viggo становится лучше.</p></details>
           <details><summary>Как запустить SQL-запрос?</summary><p>Под SQL-запросом в ответе есть кнопка «Запустить». Запрос выполняется прямо в приложении на учебной базе — без интернета. Изменения в базе сбрасываются, когда приложение перезапускается.</p></details>
           <details><summary>Что такое лимиты?</summary><p>Чтобы Viggo быстро отвечал всем, у каждого ученика есть лимит на 24 часа и на неделю. Он восстанавливается сам. Сколько осталось — в «Настройки → Лимиты».</p></details>
-          <details><summary>Что Viggo помнит?</summary><p>Только важное: факты, которые ты рассказал о себе, темы, в которых ты ошибался, и темы, которые уже понял или часто спрашиваешь. Всё это видно в «Прогрессе» и «Памяти», лишнее можно убрать крестиком. Запоминание выключается во вкладке «Обучение».</p></details>
+          <details><summary>Что Viggo помнит?</summary><p>Только важное: факты, которые ты рассказал о себе, темы, в которых ты ошибался, и темы, которые уже понял или часто спрашиваешь. Всё это видно в «Прогрессе» и «Памяти», лишнее можно убрать крестиком. Запоминание выключается в «Настройки → Память и данные».</p></details>
           <details><summary>Как обновить приложение?</summary><p>Когда выходит новая версия, на телефон приходит уведомление — нажми на него и установи файл поверх старого. Чаты и вход сохранятся. Проверить вручную: «Настройки → О приложении».</p></details>
           <details><summary>Забыл пароль</summary><p>На экране входа нажми «Забыли пароль?» — на почту придёт код из 6 цифр.</p></details>
           <details><summary>Я вошёл на чужом устройстве. Что делать?</summary><p>Смени пароль в «Настройки → Аккаунт и безопасность»: все остальные устройства сразу выйдут.</p></details>
           <details><summary>Почему ответ помечен «Демо»?</summary><p>Сервер модели временно недоступен. Диалоги и память сохраняются, а когда модель снова в сети, нажми «Ответить заново».</p></details>
-          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Ответы, которые ты отметил 👍, без почт, телефонов и имён могут стать примерами для обучения модели Viggo; такие обезличенные примеры остаются и после удаления диалога; неоценённые диалоги для этого не используются. Мы не продаём данные и не показываем рекламу. Удалить всё можно во вкладке «Данные».</p></details>
+          <details id="doc-privacy"><summary>Конфиденциальность</summary><p>Мы храним твой email, имя, настройки обучения, диалоги и факты из «Памяти» — только чтобы Viggo мог заниматься с тобой. Пароль хранится в виде хэша, его нельзя восстановить даже нам. Диалоги видишь только ты. Ответы, которые ты отметил 👍, без почт, телефонов и имён могут стать примерами для обучения модели Viggo; такие обезличенные примеры остаются и после удаления диалога; неоценённые диалоги для этого не используются. Мы не продаём данные и не показываем рекламу. Удалить всё можно в «Настройки → Память и данные».</p></details>
           <details id="doc-terms"><summary>Условия использования</summary><p>Viggo помогает учиться, но может ошибаться: проверяй важное. Не используй сервис для вреда другим и не пытайся обойти его защиту. Сервис бесплатный и предоставляется «как есть»; мы можем менять его и улучшать.</p></details>
         </div>
     </div>
@@ -283,41 +283,41 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <h1 id="settings-title">Настройки</h1>
+    <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
   </header>
   <div class="settings-body">
     <div class="settings-inner">
       <div class="profile-head">
         <span class="avatar avatar-lg" id="ph-initial" aria-hidden="true">V</span>
         <span class="ph-text"><strong id="ph-name"></strong><span id="ph-email"></span></span>
-        <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
       </div>
       <div class="mini-stats" id="mini-stats" hidden>
-        <a href="#progress"><b id="ms-streak">0</b><span>дней подряд</span></a>
-        <a href="#progress"><b id="ms-questions">0</b><span>вопросов</span></a>
-        <a href="#progress"><b id="ms-topics">0</b><span>тем</span></a>
+        <a href="#progress"><b id="ms-streak">0</b><span id="ms-streak-t">дней подряд</span></a>
+        <a href="#progress"><b id="ms-questions">0</b><span id="ms-questions-t">вопросов</span></a>
+        <a href="#progress"><b id="ms-topics">0</b><span id="ms-topics-t">тем</span></a>
       </div>
       <nav id="settings-menu" class="menu-groups" aria-label="Разделы настроек">
         <div class="menu-group">
           <a class="menu-row" href="#settings/profile">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
-            <span class="menu-text"><b>Обучение</b><span>Уровень, стиль ответов, язык, цели</span></span>
+            <span class="menu-text"><b>Обучение</b><span id="menu-profile">Уровень и стиль ответов</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <a class="menu-row" href="#settings/chat">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
-            <span class="menu-text"><b>Чат и голос</b><span>Отправка по Enter и голосовые</span></span>
+            <span class="menu-text"><b>Чат и голос</b><span id="menu-chat">Голосовые сообщения</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <a class="menu-row" href="#settings/look">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
-            <span class="menu-text"><b>Внешний вид</b><span>Тема и размер текста</span></span>
+            <span class="menu-text"><b>Внешний вид</b><span id="menu-look">Тема и размер текста</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
         </div>
         <div class="menu-group">
           <a class="menu-row" href="#settings/security">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-            <span class="menu-text"><b>Аккаунт и безопасность</b><span>Пароль, выход со всех устройств</span></span>
+            <span class="menu-text"><b>Аккаунт и безопасность</b><span>Пароль и выход</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <a class="menu-row" href="#settings/limits">
@@ -327,14 +327,14 @@
           </a>
           <a class="menu-row" href="#settings/data">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
-            <span class="menu-text"><b>Данные</b><span>Память, история, удаление аккаунта</span></span>
+            <span class="menu-text"><b>Память и данные</b><span>Что помнит Viggo, диалоги</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
         </div>
         <div class="menu-group">
           <a class="menu-row" href="#help">
             <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>
-            <span class="menu-text"><b>Помощь</b><span>Частые вопросы, конфиденциальность</span></span>
+            <span class="menu-text"><b>Помощь</b><span>Ответы на частые вопросы</span></span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <a class="menu-row" href="#settings/app">
@@ -406,42 +406,46 @@
       </section>
 
       <section class="set-section" id="sec-profile" hidden>
-        <form class="set-card" id="profile-form" novalidate>
-          <h2>Как Viggo с тобой занимается</h2>
+        <form class="set-form" id="profile-form" novalidate>
+          <div class="set-card">
+            <h2>О тебе</h2>
           <div class="field">
             <label class="label" for="s-name">Имя</label>
             <input class="input" id="s-name" type="text" maxlength="60" autocomplete="given-name">
             <p class="field-error" id="err-s-name"></p>
           </div>
           <div class="field">
-            <span class="label" id="lbl-level">Уровень</span>
+            <label class="label" for="s-goals">Чего хочешь добиться</label>
+            <textarea class="textarea" id="s-goals" rows="2" maxlength="300" placeholder="Например: сдать экзамен по SQL, выучить Python для работы"></textarea>
+            <p class="hint">Viggo учитывает это в каждом ответе.</p>
+          </div>
+          </div>
+          <div class="set-card">
+            <h2 id="lbl-level">Твой уровень</h2>
             <div class="choice-list" role="radiogroup" aria-labelledby="lbl-level" data-field="level">
               <button type="button" role="radio" data-value="beginner"><b>Начинающий</b><span>Объясняю с нуля, без сложных терминов</span></button>
               <button type="button" role="radio" data-value="intermediate"><b>Средний</b><span>Основы знаешь — идём глубже</span></button>
               <button type="button" role="radio" data-value="advanced"><b>Продвинутый</b><span>Коротко, по делу, с тонкостями</span></button>
             </div>
           </div>
-          <div class="field">
-            <span class="label" id="lbl-style">Как объяснять</span>
+          <div class="set-card">
+            <h2 id="lbl-style">Как объяснять</h2>
             <div class="choice-list" role="radiogroup" aria-labelledby="lbl-style" data-field="answer_style">
               <button type="button" role="radio" data-value="steps"><b>По шагам</b><span>Разбираю по пунктам, шаг за шагом</span></button>
               <button type="button" role="radio" data-value="short"><b>Кратко</b><span>Только главное, без лишнего</span></button>
               <button type="button" role="radio" data-value="detailed"><b>Подробно</b><span>С примерами и пояснениями</span></button>
             </div>
+            <div class="answer-preview" aria-live="polite">
+              <span class="preview-tag">Пример: «Что делает WHERE в SQL?»</span>
+              <div class="preview-text" id="style-preview"></div>
+            </div>
           </div>
-          <div class="field">
-            <span class="label" id="lbl-lang">Язык ответов</span>
+          <div class="set-card">
+            <h2 id="lbl-lang">Язык ответов</h2>
             <div class="segmented" role="group" aria-labelledby="lbl-lang" data-field="language">
               <button type="button" data-value="ru">Русский</button><button type="button" data-value="en">English</button><button type="button" data-value="tg">Тоҷикӣ</button>
             </div>
           </div>
-          <div class="field">
-            <label class="label" for="s-goals">Цели</label>
-            <textarea class="textarea" id="s-goals" rows="3" maxlength="300" placeholder="Например: сдать экзамен по SQL, выучить Python для работы"></textarea>
-            <p class="hint">Viggo учитывает цели в каждом ответе.</p>
-          </div>
-          <label class="check"><input type="checkbox" id="s-auto"><span><strong>Запоминать факты из чата</strong>Например, что ты изучаешь и что даётся трудно. Список всегда можно открыть и почистить.</span></label>
-          <p class="hint">Изменения сохраняются сами.</p>
         </form>
         <div class="set-card" id="reminder-card" hidden>
           <h2>Задача дня</h2>
@@ -464,11 +468,12 @@
         <div class="set-card">
           <h2>Аккаунт</h2>
           <p id="acc-email"></p>
-          <div class="set-row"><p>Выйти из аккаунта на этом устройстве.</p><button class="btn btn-secondary" type="button" id="logout-btn">Выйти</button></div>
-          <div class="set-row"><p>Закрыть вход на всех остальных телефонах и компьютерах.</p><button class="btn btn-secondary" type="button" id="logout-all">Выйти на других</button></div>
+          <div class="act-row"><span><strong>Это устройство</strong>Выйти из аккаунта здесь.</span><button class="btn btn-secondary btn-sm" type="button" id="logout-btn" aria-label="Выйти на этом устройстве">Выйти</button></div>
+          <div class="act-row"><span><strong>Другие устройства</strong>Закрыть вход везде, кроме этого.</span><button class="btn btn-secondary btn-sm" type="button" id="logout-all" aria-label="Выйти на других устройствах">Выйти</button></div>
         </div>
-        <form class="set-card" id="password-form" novalidate>
-          <h2 id="pw-title">Сменить пароль</h2>
+        <details class="set-card fold" id="password-fold">
+          <summary><h2 id="pw-title">Сменить пароль</h2><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <form class="fold-body" id="password-form" novalidate>
           <p id="pw-google" hidden>Ты входишь через Google. Можно задать пароль, чтобы входить и по почте.</p>
           <div class="field" id="p-current-field">
             <label class="label" for="p-current">Текущий пароль</label>
@@ -481,14 +486,15 @@
             <p class="field-error" id="err-p-new"></p>
           </div>
           <p>После смены пароля все другие устройства выйдут из аккаунта.</p>
-          <div class="set-row"><span></span><button class="btn btn-primary" type="submit" id="pw-submit">Сменить пароль</button></div>
+          <button class="btn btn-primary btn-block" type="submit" id="pw-submit">Сменить пароль</button>
         </form>
+        </details>
       </section>
 
       <section class="set-section" id="sec-limits" hidden>
         <div class="set-card">
           <h2>Твои лимиты</h2>
-          <p>Чтобы Viggo быстро отвечал всем ученикам, у каждого есть лимит на 24 часа и на неделю. Он восстанавливается сам.</p>
+          <p>Лимит нужен, чтобы Viggo быстро отвечал всем. Он восстанавливается сам.</p>
           <div class="limit" id="lim-day"><div class="limit-row"><b>24 часа</b><span class="limit-val"></span></div><div class="limit-bar"><i></i></div><p class="limit-note"></p></div>
           <div class="limit" id="lim-week"><div class="limit-row"><b>Неделя</b><span class="limit-val"></span></div><div class="limit-bar"><i></i></div><p class="limit-note"></p></div>
           <p class="limit-unl" id="lim-unl" hidden>У тебя нет лимитов.</p>
@@ -506,37 +512,41 @@
       <section class="set-section" id="sec-data" hidden>
         <div class="set-card">
           <h2>Память Viggo</h2>
-          <div class="set-row"><p>Viggo забудет все факты о тебе. Диалоги останутся.</p><button class="btn btn-secondary" type="button" id="clear-memory">Очистить память</button></div>
+          <label class="switch-row"><span><strong>Запоминать факты из чата</strong>Что ты изучаешь и что даётся трудно.</span><input type="checkbox" class="switch" id="s-auto"></label>
+          <div class="act-row"><span><strong>Что Viggo помнит</strong><span id="mem-sum">Факты о тебе</span></span><button class="btn btn-secondary btn-sm" type="button" id="show-memory">Открыть</button></div>
+          <div class="act-row"><span><strong>Забыть всё</strong>Факты и темы. Диалоги останутся.</span><button class="btn btn-secondary btn-sm" type="button" id="clear-memory">Очистить</button></div>
         </div>
         <div class="set-card">
-          <h2>История диалогов</h2>
-          <div class="set-row"><p>Все диалоги удалятся навсегда.</p><button class="btn btn-secondary" type="button" id="clear-history">Удалить диалоги</button></div>
+          <h2>Диалоги</h2>
+          <div class="act-row"><span><strong>Удалить все диалоги</strong>Вернуть их будет нельзя.</span><button class="btn btn-secondary btn-sm" type="button" id="clear-history">Удалить</button></div>
         </div>
-        <form class="set-card danger" id="delete-form" novalidate>
-          <h2>Удалить аккаунт</h2>
-          <p>Аккаунт, диалоги и память удалятся навсегда. Вернуть их будет нельзя.</p>
-          <div class="field">
-            <label class="label" for="d-pass" id="d-pass-label">Пароль для подтверждения</label>
-            <input class="input" id="d-pass" type="password" autocomplete="current-password">
-            <p class="field-error" id="err-d-pass"></p>
-          </div>
-          <div class="set-row"><span></span><button class="btn btn-danger" type="submit">Удалить аккаунт</button></div>
-        </form>
+        <details class="set-card fold fold-danger" id="delete-fold">
+          <summary><h2>Удалить аккаунт</h2><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+          <form class="fold-body" id="delete-form" novalidate>
+            <p>Аккаунт, диалоги и память удалятся навсегда. Вернуть их будет нельзя.</p>
+            <div class="field">
+              <label class="label" for="d-pass" id="d-pass-label">Пароль для подтверждения</label>
+              <input class="input" id="d-pass" type="password" autocomplete="current-password">
+              <p class="field-error" id="err-d-pass"></p>
+            </div>
+            <button class="btn btn-danger btn-block" type="submit">Удалить аккаунт</button>
+          </form>
+        </details>
       </section>
 
       <section class="set-section" id="sec-chat" hidden>
-        <div class="set-card">
+        <div class="set-card" id="enter-card">
           <h2>Отправка сообщений</h2>
-          <label class="switch-row"><span><strong>Отправлять по Enter</strong>Новая строка — Shift+Enter. На телефоне отправка всегда кнопкой.</span><input type="checkbox" class="switch" data-pref="enterSend"></label>
+          <label class="switch-row"><span><strong>Отправлять по Enter</strong>Новая строка — Shift+Enter.</span><input type="checkbox" class="switch" data-pref="enterSend"></label>
         </div>
         <div class="set-card">
           <h2>Голосовые</h2>
           <div class="field">
-            <span class="label" id="lbl-voice">Язык речи</span>
+            <span class="label" id="lbl-voice">На каком языке ты говоришь</span>
             <div class="segmented" role="group" aria-labelledby="lbl-voice" data-pref-group="voiceLang">
-              <button type="button" data-value="auto">Авто</button><button type="button" data-value="ru">Рус</button><button type="button" data-value="en">Eng</button><button type="button" data-value="tg">Тоҷ</button>
+              <button type="button" data-value="auto">Авто</button><button type="button" data-value="ru">Русский</button><button type="button" data-value="en">English</button><button type="button" data-value="tg">Тоҷикӣ</button>
             </div>
-            <p class="hint">Если выбрать язык, распознавание точнее. «Авто» — Viggo определит сам.</p>
+            <p class="hint">Выбери язык — и Viggo будет точнее понимать речь. «Авто» — определит сам.</p>
           </div>
           <label class="switch-row"><span><strong>Сразу отправлять голосовое</strong>Без проверки текста перед отправкой.</span><input type="checkbox" class="switch" data-pref="voiceAutoSend"></label>
         </div>
@@ -547,7 +557,7 @@
         <div class="set-card">
           <h2>Тема</h2>
           <div class="segmented" role="group" aria-label="Тема">
-            <button type="button" data-theme-set="dark">Тёмная</button><button type="button" data-theme-set="light">Светлая</button><button type="button" data-theme-set="system">Как в системе</button>
+            <button type="button" data-theme-set="dark">Тёмная</button><button type="button" data-theme-set="light">Светлая</button><button type="button" data-theme-set="system">Системная</button>
           </div>
         </div>
         <div class="set-card">
@@ -555,7 +565,7 @@
           <div class="segmented" role="group" aria-label="Размер текста" data-pref-group="textSize">
             <button type="button" data-value="s">Мельче</button><button type="button" data-value="m">Обычный</button><button type="button" data-value="l">Крупнее</button>
           </div>
-          <p class="size-preview" id="size-preview">Так будет выглядеть текст в ответах Viggo.</p>
+          <div class="answer-preview" id="size-preview"><span class="preview-tag">Так выглядит ответ Viggo</span><div class="preview-text"><b>Шаг 1.</b> WHERE отбирает нужные строки.<br><b>Шаг 2.</b> GROUP BY собирает их в группы.</div></div>
         </div>
         <div class="set-card">
           <h2>Анимации</h2>
@@ -571,14 +581,8 @@
           <button class="btn btn-secondary" type="button" id="update-check">Проверить ещё раз</button>
         </div>
         <div class="set-card">
-          <h2>Создатель</h2>
-          <p>Viggo создал Мухаммадамин. Ответы на частые вопросы — в разделе «Помощь».</p>
-          <a class="btn btn-secondary" href="#help">Открыть помощь</a>
-        </div>
-        <div class="set-card">
-          <h2>Поделиться Viggo</h2>
-          <p>Отправь друзьям ссылку на скачивание.</p>
-          <button class="btn btn-secondary" type="button" id="share-app">Скопировать ссылку</button>
+          <div class="act-row"><span><strong>Поделиться Viggo</strong>Ссылка на скачивание для друзей.</span><button class="btn btn-secondary btn-sm" type="button" id="share-app">Скопировать</button></div>
+          <div class="act-row"><span><strong>Создатель</strong>Мухаммадамин, основатель Viggo.</span></div>
         </div>
       </section>
 

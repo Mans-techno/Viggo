@@ -313,14 +313,16 @@
 
   /* ---------- Настройки ---------- */
   // Настройки: главная — список разделов; раздел открывается отдельной страницей
-  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения', stats: 'Статистика' };
+  var SECTIONS = { profile: 'Обучение', chat: 'Чат и голос', look: 'Внешний вид', security: 'Аккаунт и безопасность', data: 'Память и данные', app: 'О приложении', limits: 'Лимиты', train: 'Данные для обучения', stats: 'Статистика' };
   var currentSection = '', sectionFromMenu = true;
   function openSection(name) {
     currentSection = SECTIONS[name] ? name : '';
     $('settings-menu').hidden = !!currentSection;
     document.querySelector('.profile-head').hidden = !!currentSection;
     $('mini-stats').hidden = !!currentSection || !$('mini-stats').dataset.ready;
-    if (!currentSection) loadMiniStats();
+    if (!currentSection) { loadMiniStats(); fillMenu(); }
+    if (currentSection === 'data') loadMemoryCount();
+    $('password-fold').open = false; $('delete-fold').open = false;
     if (currentSection === 'app') checkUpdate();
     if (currentSection === 'train') loadTraining();
     if (currentSection === 'stats') loadStats();
@@ -346,8 +348,56 @@
   document.querySelectorAll('[data-field]').forEach(function (g) {
     g.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      segSet(g, b.getAttribute('data-value')); saveSoon(0);
+      segSet(g, b.getAttribute('data-value')); stylePreview(); saveSoon(0);
     });
+  });
+
+  // Пример ответа: сразу видно, чем отличаются стили
+  var STYLE_SAMPLES = {
+    steps: [['Шаг 1.', 'WHERE проверяет каждую строку таблицы.'], ['Шаг 2.', 'Оставляет только те, где условие верно.'], ['Проверь себя:', 'как выбрать учеников старше 15 лет?']],
+    short: [['', 'WHERE оставляет только строки, которые подходят под условие.']],
+    detailed: [['', 'WHERE — это фильтр: он проверяет строки по одной и оставляет подходящие.'], ['Пример:', 'WHERE age > 15 покажет только учеников старше 15 лет.'], ['Важно:', 'WHERE работает до группировки, а группы отбирает HAVING.']]
+  };
+  function stylePreview() {
+    var box = $('style-preview'), rows = STYLE_SAMPLES[segValue('answer_style')] || STYLE_SAMPLES.steps;
+    box.textContent = '';
+    rows.forEach(function (r) {
+      var p = document.createElement('div');
+      if (r[0]) { var b = document.createElement('b'); b.textContent = r[0] + ' '; p.appendChild(b); }
+      p.appendChild(document.createTextNode(r[1])); box.appendChild(p);
+    });
+  }
+
+  // Подписи в списке разделов показывают, что выбрано сейчас
+  var NAMES = {
+    level: { beginner: 'Начинающий', intermediate: 'Средний', advanced: 'Продвинутый' },
+    style: { steps: 'по шагам', short: 'кратко', detailed: 'подробно' },
+    voice: { auto: 'авто', ru: 'русский', en: 'English', tg: 'тоҷикӣ' },
+    theme: { dark: 'Тёмная', light: 'Светлая', system: 'Системная' },
+    size: { s: 'мелкий', m: 'обычный', l: 'крупный' }
+  };
+  function fillMenu() {
+    var P = window.ViggoPrefs;
+    if (me && NAMES.level[me.level]) $('menu-profile').textContent = [NAMES.level[me.level], NAMES.style[me.answer_style]].filter(Boolean).join(' · ');
+    $('menu-chat').textContent = 'Язык голосовых: ' + (NAMES.voice[P.get('voiceLang')] || NAMES.voice.auto);
+    $('menu-look').textContent = (NAMES.theme[P.theme()] || NAMES.theme.dark) + ' тема · ' + (NAMES.size[P.get('textSize')] || NAMES.size.m) + ' текст';
+  }
+  function plural(n, one, few, many) {
+    var a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return many;
+    return b === 1 ? one : (b >= 2 && b <= 4 ? few : many);
+  }
+
+  // Память: сколько фактов сохранено, список открывается тут же
+  function memoryCount(n) { $('mem-sum').textContent = n ? n + ' ' + plural(n, 'факт', 'факта', 'фактов') + ' о тебе' : 'Пока ничего'; }
+  function loadMemoryCount() {
+    Viggo.get('/api/memory/').then(function (r) { if (r.ok) memoryCount((r.data.facts || []).length); });
+  }
+  addEventListener('viggo:facts', function (e) { memoryCount(e.detail); });
+  $('show-memory').addEventListener('click', function () {
+    // Список фактов рисует чат; если приложение открылось сразу в настройках, запускаем его
+    if (!chatStarted) { chatStarted = true; window.ViggoChat.start(me); }
+    UI.openModal('memory-dlg', this);
   });
 
   function fillForm(u) {
@@ -357,6 +407,8 @@
     $('s-goals').value = u.goals || '';
     $('s-auto').checked = !!u.auto_memory;
     document.querySelectorAll('[data-field]').forEach(function (g) { segSet(g, u[g.getAttribute('data-field')]); });
+    stylePreview();
+    fillMenu();
   }
   function fillSettings() {
     if (me) fillForm(me);
@@ -411,6 +463,8 @@
 
   // Настройки устройства: переключатели и группы выбора
   var Prefs = window.ViggoPrefs;
+  // Enter работает только с настоящей клавиатурой — на телефоне эта настройка ни на что не влияет
+  $('enter-card').hidden = !(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
   document.querySelectorAll('[data-pref]').forEach(function (cb) {
     var k = cb.getAttribute('data-pref');
     cb.checked = !!Prefs.get(k);
@@ -467,7 +521,11 @@
       if (!r.ok) return;
       $('ms-streak').textContent = r.data.streak.current;
       $('ms-questions').textContent = r.data.totals.questions;
-      $('ms-topics').textContent = (r.data.topics || []).length;
+      var topics = (r.data.topics || []).length;
+      $('ms-topics').textContent = topics;
+      $('ms-streak-t').textContent = plural(r.data.streak.current, 'день', 'дня', 'дней') + ' подряд';
+      $('ms-questions-t').textContent = plural(r.data.totals.questions, 'вопрос', 'вопроса', 'вопросов');
+      $('ms-topics-t').textContent = plural(topics, 'тема', 'темы', 'тем');
       $('mini-stats').dataset.ready = '1';
       $('mini-stats').hidden = !!currentSection;
     });
@@ -548,7 +606,7 @@
   $('confirm-ok').addEventListener('click', function () { $('confirm-dlg').close(); if (pending) pending(); pending = null; });
   $('clear-memory').addEventListener('click', function () {
     confirmThen('Очистить память?', 'Viggo забудет всё, что знает о тебе. Диалоги останутся.', 'Очистить', function () {
-      Viggo.del('/api/memory/').then(function (r) { Viggo.toast(r.ok ? 'Память очищена' : (r.data.error || 'Не удалось очистить'), r.ok ? 'success' : 'error'); });
+      Viggo.del('/api/memory/').then(function (r) { if (r.ok) { memoryCount(0); if (window.ViggoChat.loadFacts) window.ViggoChat.loadFacts(); } Viggo.toast(r.ok ? 'Память очищена' : (r.data.error || 'Не удалось очистить'), r.ok ? 'success' : 'error'); });
     }, this);
   });
   $('clear-history').addEventListener('click', function () {
