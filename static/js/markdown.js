@@ -59,6 +59,38 @@
     return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
   }
 
+  // Модель переносит строки в ячейках тегом <br>: делаем настоящий перенос, а пункты «• …» — списком.
+  // <br> внутри `кода` и ячейка из одного <br> (урок по HTML) остаются текстом.
+  function cell(parent, text) {
+    var parts = [''];
+    text.split(/(`[^`]*`|<br\s*\/?>)/i).forEach(function (s) {
+      if (/^<br/i.test(s)) parts.push(''); else parts[parts.length - 1] += s;
+    });
+    parts = parts.map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length < 2 && !/^[•‣▪]\s/.test(parts[0] || '')) { inline(parent, parts[0] || text); return; }
+    var list = null, plain = false;
+    parts.forEach(function (s) {
+      var m = s.match(/^[•‣▪·*–-]\s+(.*)$/);
+      if (m) {
+        if (!list) { list = el('ul'); parent.appendChild(list); }
+        var li = el('li'); inline(li, m[1]); list.appendChild(li); plain = false;
+      } else {
+        if (plain) parent.appendChild(el('br'));
+        inline(parent, s); list = null; plain = true;
+      }
+    });
+  }
+
+  // Таблица с длинным текстом на телефоне превращается в карточки (стили — .is-cards в chat.css)
+  function markCards(scroll, table) {
+    var heads = [].map.call(table.tHead.rows[0].cells, function (c) { return c.textContent; }), longest = 0;
+    var cells = table.tBodies[0].querySelectorAll('td');
+    cells.forEach(function (c) { longest = Math.max(longest, c.textContent.length); });
+    if (heads.length < 2 || longest <= (heads.length === 2 ? 60 : 28)) return;
+    scroll.classList.add('is-cards');
+    cells.forEach(function (c) { if (c.cellIndex && heads[c.cellIndex]) c.dataset.label = heads[c.cellIndex]; });
+  }
+
   function codeBlock(lang, code) {
     var wrap = el('div', 'md-pre');
     var head = el('div', 'md-pre-head');
@@ -201,14 +233,14 @@
       // Таблица
       if (line.indexOf('|') !== -1 && i + 1 < src.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(src[i + 1])) {
         flush(); var scroll = el('div', 'md-table'), table = el('table'), thead = el('thead'), tr = el('tr');
-        splitRow(line).forEach(function (c) { var th = el('th'); inline(th, c); tr.appendChild(th); });
+        splitRow(line).forEach(function (c) { var th = el('th'); cell(th, c); tr.appendChild(th); });
         thead.appendChild(tr); table.appendChild(thead); i += 2;
         var tbody = el('tbody');
         while (i < src.length && src[i].indexOf('|') !== -1 && src[i].trim()) {
-          var r = el('tr'); splitRow(src[i]).forEach(function (c) { var td = el('td'); inline(td, c); r.appendChild(td); });
+          var r = el('tr'); splitRow(src[i]).forEach(function (c) { var td = el('td'); cell(td, c); r.appendChild(td); });
           tbody.appendChild(r); i++;
         }
-        table.appendChild(tbody); scroll.appendChild(table); target.appendChild(scroll); continue;
+        table.appendChild(tbody); markCards(scroll, table); scroll.appendChild(table); target.appendChild(scroll); continue;
       }
       // Списки
       if ((m = line.match(/^\s*([-*+•]|\d+[.)])\s+(.*)$/))) {
