@@ -412,8 +412,10 @@
   }
   function fillSettings() {
     if (me) fillForm(me);
+    var seen = edits;
     Viggo.get('/api/auth/me/').then(function (r) {
       if (!r.ok) return;
+      if (seen !== edits) return;  // пока профиль грузился, ученик уже что-то поменял — старые данные не нужны
       setUser(r.data.user);
       // Не затираем то, что человек уже начал менять
       var busy = saveTimer || document.activeElement === $('s-name') || document.activeElement === $('s-goals');
@@ -422,12 +424,12 @@
   }
 
   // Автосохранение: выбор — сразу, текст — после паузы в наборе
-  var saveTimer = null, lastSaved = '';
+  var saveTimer = null, lastSaved = '', edits = 0;
   function profileBody() {
     return { name: $('s-name').value.trim(), goals: $('s-goals').value.trim(), auto_memory: $('s-auto').checked,
       level: segValue('level'), answer_style: segValue('answer_style'), language: segValue('language') };
   }
-  function saveSoon(delay) { clearTimeout(saveTimer); saveTimer = setTimeout(saveProfile, delay); }
+  function saveSoon(delay) { edits++; clearTimeout(saveTimer); saveTimer = setTimeout(saveProfile, delay); }
   function saveProfile() {
     saveTimer = null;
     var body = profileBody(), key = JSON.stringify(body), st = $('save-state'), f = $('profile-form');

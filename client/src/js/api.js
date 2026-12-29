@@ -79,6 +79,7 @@
             if (!lineText.trim()) return;
             var ev; try { ev = JSON.parse(lineText); } catch (e) { return; }
             try { onEvent(ev); } catch (e) { /* ошибка в обработчике не рвёт поток */ }
+            if (ev.type === 'error') { finish({ ok: false, status: 503, data: ev }); return; }
             if (ev.type === 'done') { last = ev; finish({ ok: true, status: r.status, data: ev }); }
           }
           function pump() {

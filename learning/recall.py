@@ -31,6 +31,9 @@ def size(m):
 def fresh(conv):
     """Сообщения, которых ещё нет в конспекте, от старых к новым. Демо-ответы в контекст модели не попадают."""
     qs = conv.messages.filter(is_demo=False, id__gt=conv.summary_upto).prefetch_related("attachments")
+    replaced = getattr(conv, "_replace_id", None)  # «Ответить заново»: прошлый ответ модели не показываем
+    if replaced:
+        qs = qs.exclude(pk=replaced)
     return list(qs.order_by("-created_at", "-id")[:200])[::-1]
 
 

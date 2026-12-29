@@ -110,7 +110,8 @@ class MessagesView(SecureAPIView):
 
     def get(self, request, pk):
         conv = own_conversation(request, pk)
-        msgs = conv.messages.prefetch_related("attachments")[:500]
+        # Последние 500: иначе в очень длинном диалоге новые сообщения не показывались бы
+        msgs = list(conv.messages.prefetch_related("attachments").order_by("-created_at", "-id")[:500])[::-1]
         return Response({"conversation": ConversationSerializer(conv).data,
                          "messages": MessageSerializer(msgs, many=True).data})
 
@@ -145,6 +146,7 @@ class MessagesView(SecureAPIView):
             Attachment.objects.filter(id__in=[a.id for a in files]).update(message=user_msg)
             if not conv.title:
                 conv.title = (text or ("Фото" if files and files[0].kind == "image" else files[0].name))[:60]
+                conv.save(update_fields=["title"])  # сразу: если связь оборвётся, диалог не останется без названия
             if conv.subject in ("", "other"):
                 found = subjects.detect(" ".join([text] + [f"{a.name} {a.text[:2000]}" for a in files]))
                 if found != conv.subject:
@@ -212,12 +214,15 @@ def stream_answer(conv, user, user_msg, learned):
     def save(parts, result):
         reply = ai.clean_reply("".join(parts))
         demo = not reply
+        if demo and getattr(conv, "_keep_old", False):
+            return None  # «Ответить заново» не вышло: прошлый ответ остаётся на месте
         if demo:
             reply = ai.demo_reply(user, facts)
         elif result.get("cut"):
             reply += "\n\n_Ответ оборвался. Нажми «Ответить заново»._"
         msg = Message.objects.create(conversation=conv, role="assistant", content=reply,
                                      is_demo=demo, model=result.get("model", ""))
+        drop_replaced(conv)
         conv.save(update_fields=["title", "subject", "updated_at"])
         if not demo:
             limits.record(user, result.get("usage") or limits.estimate(system, *[m["content"] if isinstance(m["content"], str) else "" for m in history], reply))
@@ -234,6 +239,9 @@ def stream_answer(conv, user, user_msg, learned):
         except Exception:  # неожиданная ошибка посреди ответа — сохраняем то, что есть
             log.exception("Поток ответа прервался")
         payload = await sync_to_async(save)(parts, result)
+        if payload is None:
+            yield line({"type": "error", "error": REGENERATE_FAILED})
+            return
         yield line({"type": "done", **payload})
         if payload["demo"]:
             return
@@ -274,13 +282,26 @@ def answer_for(conv, user):
     reply, model_id = ai.ask_in_language(
         recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv), history, lang)
     demo = reply is None
+    if demo and getattr(conv, "_keep_old", False):
+        return None
     if demo:
         reply = ai.demo_reply(user, facts)
     msg = Message.objects.create(conversation=conv, role="assistant", content=reply, is_demo=demo, model=model_id)
+    drop_replaced(conv)
     conv.save(update_fields=["title", "subject", "updated_at"])
     if not demo:
         limits.record(user, limits.estimate(*[m["content"] if isinstance(m["content"], str) else "" for m in history], reply) + 1500)
     return msg
+
+
+REGENERATE_FAILED = "Viggo сейчас не может ответить заново. Прошлый ответ сохранён, попробуй чуть позже."
+
+
+def drop_replaced(conv):
+    """Новый ответ сохранён — прошлый, который просили заменить, больше не нужен."""
+    old = getattr(conv, "_replace_id", None)
+    if old:
+        conv.messages.filter(pk=old).delete()
 
 
 def reply_payload(conv, user_msg, bot_msg, learned):
@@ -310,13 +331,15 @@ class RegenerateView(SecureAPIView):
         if last is None or last.model in TASK_MODELS:  # задачу от Viggo не перегенерируем
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
         if last.role == "assistant":
-            last.delete()
+            conv._replace_id, conv._keep_old = last.id, not last.is_demo  # удалим, только когда новый ответ готов: иначе при сбое пропал бы и старый
         user_msg = conv.messages.filter(role="user").order_by("-created_at", "-id").first()
         if user_msg is None:
             return Response({"error": "В диалоге пока нет вопросов"}, status=400)
         if request.query_params.get("stream") == "1":
             return stream_answer(conv, request.user, user_msg, [])
         bot_msg = answer_for(conv, request.user)
+        if bot_msg is None:
+            return Response({"error": REGENERATE_FAILED}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(reply_payload(conv, user_msg, bot_msg, []), status=status.HTTP_201_CREATED)
 
 
@@ -408,7 +431,7 @@ class MemoryView(SecureAPIView):
         return Response({"facts": FactSerializer(request.user.memory.all(), many=True).data})
 
     def post(self, request):
-        text = str(request.data.get("text", "")).strip()[:200]
+        text = str(request.data.get("text", "")).replace("\x00", "").strip()[:200]
         if len(text) < 2:
             return Response({"error": "Напиши факт хотя бы из двух символов"}, status=400)
         if request.user.memory.count() >= ai.MAX_FACTS:

@@ -248,7 +248,7 @@
   }
 
   function openConv(id) {
-    if (sending) return;
+    if (sending) { toast('Подожди, Viggo ещё отвечает', 'info'); return; }
     activeId = id;
     renderConvs();
     if (!id) { setTitle(''); welcome(); input.focus(); setUrl(null); return; }
@@ -266,6 +266,8 @@
       if (!msgs.length) { welcome(); return; }
       msgs.forEach(function (m) { thread.appendChild(m.role === 'user' ? userNode(m.content, false, m.attachments) : aiNode(m)); });
       markLast();
+      // Связь оборвалась раньше ответа (или приложение закрыли): даём получить его, не набирая вопрос заново
+      if (msgs[msgs.length - 1].role === 'user') thread.appendChild(errorNode('Ответ не дошёл.', answerLast));
       toBottom(true);
     });
   }
@@ -346,7 +348,9 @@
       createImageBitmap(file).then(function (bmp) {
         var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
         var c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);  // прозрачный фон в JPEG становится чёрным — текста не видно
+        ctx.drawImage(bmp, 0, 0, c.width, c.height);
         c.toBlob(function (b) { resolve(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.85);
       }, function () { resolve(file); });
     });
@@ -502,6 +506,17 @@
       }
       // Повтор с тем же client_id: сервер не создаст второе сообщение
       thread.appendChild(errorNode(e.message, function () { deliver(text, clientId, attIds); }));
+      toBottom(true);
+    }).then(function () { setSending(false); });
+  }
+
+  // Ответ на последний вопрос, который остался без ответа
+  function answerLast() {
+    if (sending || !activeId) return;
+    setSending(true);
+    ask('/api/conversations/' + activeId + '/regenerate/', {}).catch(function (e) {
+      if (e.data && e.data.code === 'limit' && window.ViggoLimits) thread.appendChild(window.ViggoLimits.card(e.data));
+      else thread.appendChild(errorNode(e.message, answerLast));
       toBottom(true);
     }).then(function () { setSending(false); });
   }

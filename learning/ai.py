@@ -909,11 +909,16 @@ RULES = [
 ]
 
 
+# «как меня зовут или нет» — вопрос, а не имя
+NOT_NAMES = {"или", "ты", "как", "не", "нет", "да", "и", "а", "но", "что", "это", "по", "вы", "он", "она", "все", "так", "же", "ли",
+             "помнишь", "знаешь", "скажи", "если", "когда", "and", "or", "not", "is", "the", "do", "you"}
+
+
 def extract_facts(text):
     """Возвращает [(ключ, факт)]: ключ не пустой, если такой факт у человека бывает только один."""
     found = []
     for key, rx, make in RULES:
         m = rx.search(text)
-        if m:
+        if m and not (key == "Имя" and (m.group(1).lower() in NOT_NAMES or re.search(r"\bкак\s+$", text[:m.start()], re.I))):
             found.append((key, make(m)[:200]))
     return found

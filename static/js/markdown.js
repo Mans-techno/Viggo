@@ -14,11 +14,17 @@
 
   // ---------- Строчные элементы ----------
   var INLINE = /(`[^`\n]+`)|(\$[^$\n]+?\$)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))|(\$\$[^\n]+?\$\$)/g;
+  var WORDCH = /[0-9A-Za-zА-Яа-яЁёҒғӢӣҚқӮӯҲҳҶҷ]/;
   function inline(parent, text) {
     // Своё выражение на каждый вызов: inline() вызывает себя для **жирного** и *курсива*,
     // а общий /g-regex сбрасывал позицию внешнего цикла — страница зависала навсегда.
     var re = new RegExp(INLINE.source, 'g'), last = 0, m;
     while ((m = re.exec(text))) {
+      // order_id, 2*3*4, __init__ — это имена и вычисления, а не курсив и жирный: оставляем как есть
+      if (m[4] || m[5] || m[6]) {
+        var before = text.charAt(m.index - 1), after = text.charAt(m.index + m[0].length);
+        if (WORDCH.test(before) || WORDCH.test(after) || (m[4] && /^__[a-z]+(_[a-z]+)*__$/.test(m[0]))) { re.lastIndex = m[4] && !WORDCH.test(before) && !WORDCH.test(after) ? m.index + m[0].length : m.index + 1; continue; }
+      }
       if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
       var t = m[0], node;
       if (m[1]) {

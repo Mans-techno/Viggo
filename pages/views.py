@@ -144,7 +144,13 @@ def latest_release():
                 found["published"] = data["published_at"][:10]  # 2026-12-25; в дату на языке сайта — pages/context.py
     except (requests.RequestException, ValueError, KeyError) as e:
         log.warning("Не удалось получить выпуск приложений: %s", type(e).__name__)
-    cache.set("viggo:release:v3", found, 600)
+    if found.get("android") or found.get("windows"):
+        cache.set("viggo:release:last", found, 60 * 60 * 24 * 30)
+        cache.set("viggo:release:v3", found, 600)
+        return found
+    # GitHub не ответил или ограничил запросы: отдаём прошлые ссылки, чтобы Viggo всегда можно было скачать
+    found = cache.get("viggo:release:last") or {}
+    cache.set("viggo:release:v3", found, 60)
     return found
 
 
@@ -171,5 +177,5 @@ def healthz(request):
         except Exception:  # noqa: BLE001 — здесь важен только факт «работает/нет»
             db = False
         data = {"db": db, "db_engine": connection.vendor, "model": ai.status(deep=deep)}
-        cache.set(key, data, 60)
+        cache.set(key, data, 600 if deep else 60)  # глубокая проверка тратит лимит модели — не чаще раза в 10 минут
     return JsonResponse(data)

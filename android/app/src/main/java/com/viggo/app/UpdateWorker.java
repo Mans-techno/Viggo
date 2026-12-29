@@ -69,7 +69,7 @@ public class UpdateWorker extends Worker {
             }
             JSONObject j = new JSONObject(sb.toString());
             int latest = j.optInt("build", 0);
-            String apk = j.optString("android", j.optString("page", ""));
+            String apk = j.isNull("android") ? (j.isNull("page") ? "" : j.optString("page", "")) : j.optString("android", "");
             if (latest <= installedBuild(ctx) || apk.isEmpty()) return Result.success();
 
             SharedPreferences prefs = ctx.getSharedPreferences("viggo", Context.MODE_PRIVATE);
