@@ -172,7 +172,6 @@
   function aiNode(msg, animate) {
     var m = el('div', 'msg ai' + (animate ? ' is-new' : ''));
     m.dataset.id = msg.id;
-    var ava = el('img', 'ava'); ava.src = LOGO; ava.alt = ''; m.appendChild(ava);
     var body = el('div', 'ai-body');
     var md = el('div', 'md');
     window.ViggoMarkdown.render(md, msg.content || '');
@@ -227,7 +226,6 @@
 
   function typingNode() {
     var m = el('div', 'msg ai typing-row');
-    var ava = el('img', 'ava'); ava.src = LOGO; ava.alt = ''; m.appendChild(ava);
     var t = el('div', 'typing'); t.setAttribute('aria-label', 'Viggo печатает');
     t.appendChild(el('i')); t.appendChild(el('i')); t.appendChild(el('i'));
     m.appendChild(t);
@@ -448,7 +446,6 @@
   // Ответ, который печатается по мере генерации. Перерисовываем не чаще ~10 раз в секунду.
   function liveNode() {
     var m = el('div', 'msg ai is-new');
-    var ava = el('img', 'ava'); ava.src = LOGO; ava.alt = ''; m.appendChild(ava);
     var body = el('div', 'ai-body'); var md = el('div', 'md'); body.appendChild(md); m.appendChild(body);
     var text = '', timer = null;
     function paint() { timer = null; var stick = nearBottom(); window.ViggoMarkdown.render(md, text); if (stick) toBottom(true); }
