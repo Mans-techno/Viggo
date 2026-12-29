@@ -275,7 +275,8 @@ span.md-math-block { display: block; }
 .main.is-drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
 
 /* Ничто внутри ответа не шире экрана: таблицы, код и формулы прокручиваются сами */
-.thread, .md, .md > *, .md li { min-width: 0; max-width: 100%; }
+.thread, .md, .md > *, .md li { min-width: 0; }
+.md, .md > *, .md li { max-width: 100%; }
 .md pre, .md-math-block, .md-table { max-width: 100%; }
 
 
