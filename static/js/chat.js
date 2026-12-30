@@ -471,8 +471,9 @@
   }
 
   /* ---------- Ответ выходит по словам ----------
-     Модель отдаёт весь текст примерно за секунду, поэтому показываем его в темпе чтения:
-     чем больше накопилось, тем быстрее, чтобы длинный ответ не заставлял ждать. */
+     Начало (3–4 строки) показываем в темпе чтения, остальное — сразу целиком, чтобы не заставлять ждать. */
+  var TYPED_LINES = 4;
+  var WORDS_PER_SEC = window.innerWidth < 700 ? 11 : 20;  // на компьютере строка длиннее
   var writer = null;  // ответ, который печатается сейчас
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -536,7 +537,7 @@
     var m = el('div', 'msg ai is-new is-typing');
     var body = el('div', 'ai-body'), md = el('div', 'md'), tail = document.createDocumentFragment();
     body.appendChild(md); m.appendChild(body);
-    var text = '', shown = 0, fixed = 0, kept = 0, full = false, onEnd = null, timer = null, budget = 1, at = 0;
+    var text = '', shown = 0, fixed = 0, kept = 0, full = false, onEnd = null, timer = null, budget = 1, at = 0, all = false;
 
     function paint() {
       var next = settled(text, fixed, shown), box = el('div');
@@ -550,6 +551,11 @@
       while (box.firstChild) tail.appendChild(box.firstChild);
       md.appendChild(tail);
     }
+    // Сколько строк уже на экране — по высоте текста: на телефоне и на компьютере строки разной длины
+    function enough() {
+      var line = parseFloat(getComputedStyle(md).lineHeight) || 26;
+      return md.offsetHeight >= line * (TYPED_LINES - 0.4);
+    }
     function finish() {
       if (timer) clearTimeout(timer);
       timer = null;
@@ -559,8 +565,9 @@
     }
     function tick() {
       timer = null;
-      var now = Date.now(), left = (text.length - shown) / 6.5;
-      budget = Math.min(budget + Math.max(14, left / 3) * Math.min(now - at, 250) / 1000, 40);
+      var now = Date.now();
+      if (all && full) { finish(); return; }
+      budget = all ? Infinity : Math.min(budget + WORDS_PER_SEC * Math.min(now - at, 250) / 1000, 40);
       at = now;
       var before = shown;
       while (budget >= 1 && shown < text.length) {
@@ -568,7 +575,7 @@
         if (to <= shown) break;
         shown = to; budget -= 1;
       }
-      if (shown !== before) paint();
+      if (shown !== before) { paint(); all = all || enough(); }
       if (full && shown >= text.length) { finish(); return; }
       if (shown < text.length || full) timer = setTimeout(tick, Math.max(40, (Date.now() - now) * 3));  // слабому телефону — реже
     }
