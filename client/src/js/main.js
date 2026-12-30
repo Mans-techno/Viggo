@@ -8,6 +8,12 @@
   var USER_KEY = 'viggo:user';
   var me = null;
   var chatStarted = false;
+  // Полностью закрыл и открыл снова — новый чат, прошлый остаётся в списке диалогов. Если же приложение было свёрнуто
+  // и его выгрузил сам телефон, ученик ничего не закрывал: возвращаем его в тот же чат.
+  // Дальше этот ключ ставят только явные переходы: задача дня и диалог с экрана «Прогресс».
+  var unloaded = false;
+  try { unloaded = !!(window.ViggoAndroid && ViggoAndroid.wasUnloaded && ViggoAndroid.wasUnloaded()); } catch (e) { /* старое приложение */ }
+  if (!unloaded) { try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ } }
 
   function cachedUser() { try { return JSON.parse(localStorage.getItem(USER_KEY)) || null; } catch (e) { return null; } }
   function setUser(u) {
@@ -74,6 +80,11 @@
   }
 
   window.ViggoApp = {
+    // Вышли кнопкой «Назад»: Android прячет приложение, не закрывая его, поэтому сообщает об этом сам (MainActivity)
+    left: function () {
+      try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ }
+      if (chatStarted && window.ViggoChat.left) window.ViggoChat.left();
+    },
     // Разобрать тему в новом диалоге: переходим в чат и подставляем вопрос
     compose: function (text) {
       try { localStorage.removeItem('viggo:conv'); } catch (e) { /* без хранилища */ }

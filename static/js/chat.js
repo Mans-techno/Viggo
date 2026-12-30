@@ -828,6 +828,19 @@
     setTimeout(function () { input.value = text; autosize(); input.focus(); }, 0);
   };
   window.ViggoChat.loadFacts = loadFacts;  // память очистили в настройках — обновляем список и панель
+  /* Свернул приложение — чат остаётся. Вышел кнопкой «Назад» — при возвращении новый чат: Android 12+ в этом случае
+     приложение не закрывает, а прячет. Недописанный вопрос, файл или ответ, который ещё идёт, не теряем. */
+  if (APP) {
+    var exited = false;
+    window.ViggoChat.left = function () { exited = true; };
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || !exited) return;
+      exited = false;
+      if (!activeId || sending || input.value.trim() || pending.length) return;
+      closeSide(); openConv(null);
+      if (!canHover) input.blur();  // клавиатура сама не выскакивает
+    });
+  }
   updateSend();  // при старте видна одна кнопка: микрофон
   var startId = savedConv();
   // На сайте профиль берём с сервера, в приложении он уже есть после входа

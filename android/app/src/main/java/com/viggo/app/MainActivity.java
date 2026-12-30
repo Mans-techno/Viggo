@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingMic;
+    private volatile boolean unloaded;  // мост читает его из другого потока
     private static final int ASK_NOTIFY = 7;
 
     @Override
@@ -119,7 +120,9 @@ public class MainActivity extends Activity {
 
         boolean daily = opensDaily(getIntent());
         getIntent().removeExtra(ReminderWorker.EXTRA_OPEN);  // при пересоздании экрана задачу дня заново не открываем
-        if (savedInstanceState != null && !daily) web.restoreState(savedInstanceState);
+        // Сохранённое состояние есть, только если свёрнутое приложение выгрузил сам телефон; после закрытия его нет
+        unloaded = savedInstanceState != null && !daily;
+        if (unloaded) web.restoreState(savedInstanceState);
         else web.loadUrl(daily ? START + "#daily" : START);
     }
 
@@ -138,6 +141,14 @@ public class MainActivity extends Activity {
 
     /** Что интерфейс приложения может сказать телефону про задачу дня. Только настройки, без токенов. */
     private class Bridge {
+        /** Приложение было свёрнуто и телефон выгрузил его из памяти (ученик его не закрывал). Отвечает «да» один раз. */
+        @JavascriptInterface
+        public boolean wasUnloaded() {
+            boolean was = unloaded;
+            unloaded = false;
+            return was;
+        }
+
         @JavascriptInterface
         public void setReminder(boolean on, int hourOfDay, String title, String text) {
             int hour = Math.max(0, Math.min(23, hourOfDay));
@@ -240,8 +251,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        // С Android 12 «Назад» только прячет приложение: предупреждаем чат, чтобы при входе открылся новый
+        if (web != null) web.evaluateJavascript("window.ViggoApp && ViggoApp.left && ViggoApp.left();", null);
+        super.onBackPressed();
     }
 
     @Override
