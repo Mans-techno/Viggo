@@ -54,6 +54,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     auto_memory = models.BooleanField(default=True)
     # До какого сообщения вопросы уже разобраны на темы (learning/topics.py)
     topics_upto = models.BigIntegerField(default=0, db_default=0)
+    # «Забыть всё»: диалоги, начатые до этого момента, Viggo больше не вспоминает (learning/past.py)
+    forget_before = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
     USERNAME_FIELD = "email"

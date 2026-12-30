@@ -607,7 +607,7 @@
   }
   $('confirm-ok').addEventListener('click', function () { $('confirm-dlg').close(); if (pending) pending(); pending = null; });
   $('clear-memory').addEventListener('click', function () {
-    confirmThen('Очистить память?', 'Viggo забудет всё, что знает о тебе. Диалоги останутся.', 'Очистить', function () {
+    confirmThen('Очистить память?', 'Viggo забудет всё, что знает о тебе, и не будет вспоминать прошлые чаты. Сами диалоги останутся в списке.', 'Очистить', function () {
       Viggo.del('/api/memory/').then(function (r) { if (r.ok) { memoryCount(0); if (window.ViggoChat.loadFacts) window.ViggoChat.loadFacts(); } Viggo.toast(r.ok ? 'Память очищена' : (r.data.error || 'Не удалось очистить'), r.ok ? 'success' : 'error'); });
     }, this);
   });

@@ -71,6 +71,24 @@
   function nearBottom() { return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140; }
   function toBottom(force) { if (force || nearBottom()) scroll.scrollTop = scroll.scrollHeight; }
 
+  /* Вопрос встаёт у верхнего края, ответ растёт под ним, а экран стоит на месте: ученик читает с начала.
+     Ленте задаём высоту с запасом, чтобы вопрос мог подняться наверх ещё до того, как появится ответ. */
+  var anchor = null;
+  function anchorTop() {
+    var threadTop = thread.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+    var top = threadTop + (anchor.offsetParent === thread ? anchor.offsetTop : anchor.offsetTop - thread.offsetTop);
+    var view = scroll.clientHeight;
+    // Длинный вопрос или фото: оставляем видимым его конец, чтобы для ответа было место
+    var y = anchor === thread.firstElementChild ? 0 : top - 16;
+    y = Math.max(0, y, top + anchor.offsetHeight - view * 0.45);
+    thread.style.setProperty('min-height', Math.max(0, y + view - threadTop - parseFloat(getComputedStyle(scroll).paddingBottom || 0)) + 'px');
+    return y;
+  }
+  function anchorTo(node) { anchor = node; scroll.scrollTop = anchorTop(); }
+  function dropAnchor() { anchor = null; thread.style.removeProperty('min-height'); }
+  function lastUser() { var all = thread.querySelectorAll('.msg.user'); return all[all.length - 1] || null; }
+  function reveal(node) { node.scrollIntoView({ block: 'nearest' }); }
+
   /* ---------- Список диалогов ---------- */
   function groupOf(iso) {
     var d = new Date(iso), now = new Date();
@@ -130,6 +148,7 @@
   }
 
   function welcome() {
+    dropAnchor();
     thread.textContent = '';
     var w = el('div', 'welcome');
     var img = el('img'); img.src = LOGO; img.alt = ''; w.appendChild(img);
@@ -249,6 +268,8 @@
 
   function openConv(id) {
     if (sending) { toast('Подожди, Viggo ещё отвечает', 'info'); return; }
+    if (writer) writer.skip();
+    dropAnchor();
     activeId = id;
     renderConvs();
     if (!id) { setTitle(''); welcome(); input.focus(); setUrl(null); return; }
@@ -306,9 +327,11 @@
     if (!navigator.onLine) { toast('Нет интернета. Проверь подключение и попробуй снова.', 'error'); return; }
     if (thread.querySelector('.onboard') && window.ViggoOnboarding) window.ViggoOnboarding.skip(me);
     if (thread.querySelector('.welcome')) thread.textContent = '';
+    if (writer) writer.skip();  // новый вопрос: прошлый ответ показываем сразу целиком
     input.value = ''; pending = []; renderPending(); autosize();
-    thread.appendChild(userNode(text, true, ready));
-    toBottom(true);
+    var mine = userNode(text, true, ready);
+    thread.appendChild(mine);
+    anchorTo(mine);
     deliver(text, uid(), ready.map(function (a) { return a.id; }));
   }
 
@@ -447,18 +470,127 @@
     $('rec-cancel').addEventListener('click', function () { recCancelled = true; if (rec && rec.state !== 'inactive') rec.stop(); else { stopTracks(); recUI(false); } });
   }
 
-  // Ответ, который печатается по мере генерации. Перерисовываем не чаще ~10 раз в секунду.
-  function liveNode() {
-    var m = el('div', 'msg ai is-new');
-    var body = el('div', 'ai-body'); var md = el('div', 'md'); body.appendChild(md); m.appendChild(body);
-    var text = '', timer = null;
-    function paint() { timer = null; var stick = nearBottom(); window.ViggoMarkdown.render(md, text); if (stick) toBottom(true); }
-    return {
-      node: m,
-      add: function (piece) { text += piece; if (!timer) timer = setTimeout(paint, 90); },
-      stop: function () { if (timer) clearTimeout(timer); timer = null; }
-    };
+  /* ---------- Ответ выходит по словам ----------
+     Модель отдаёт весь текст примерно за секунду, поэтому показываем его в темпе чтения:
+     чем больше накопилось, тем быстрее, чтобы длинный ответ не заставлял ждать. */
+  var writer = null;  // ответ, который печатается сейчас
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // До какого места показать текст, чтобы добавилось одно слово. Формулу, жирный текст, код в строке
+  // и строку таблицы открываем целиком, иначе ученик увидит сырые ** и $$. Вернёт from, если конец ещё не пришёл.
+  function nextWord(text, from, full) {
+    var m = /^\s*\S+/.exec(text.slice(from));
+    if (!m) return full ? text.length : from;
+    var to = from + m[0].length;
+    if (to === text.length && !full) return from;  // слово ещё не пришло целиком
+    var start = text.lastIndexOf('\n', to - 1) + 1, end = text.indexOf('\n', to), closed = end !== -1 || full;
+    if (end === -1) end = text.length;
+    var head = text.slice(start, to), word = head.trim();
+    function until(mark, at, far) {
+      var i = text.indexOf(mark, at);
+      if (i === -1 || i > far) return -1;
+      i += mark.length;
+      while (i < text.length && !/\s/.test(text.charAt(i))) i++;  // знак препинания после формулы
+      return i;
+    }
+    if (/^(```|~~~)/.test(word)) return closed ? Math.min(text.length, end + 1) : from;
+    if ((text.slice(0, start).match(/^\s*(```|~~~)/gm) || []).length % 2) return to;  // внутри кода
+    if (/^\|/.test(word)) {
+      if (!closed) return from;
+      var sep = /^\n\s*\|?[\s:|-]*-{2,}[\s:|-]*(\n|$)/.exec(text.slice(end));  // шапка таблицы — вместе с чертой под ней
+      if (!sep && !full && text.length <= end + 1) return from;
+      return end + (sep ? sep[0].replace(/\n$/, '').length : 0);
+    }
+    var block = /^(\$\$|\\\[)/.exec(word);
+    if (block) {
+      var fin = until(block[1] === '$$' ? '$$' : '\\]', start + head.indexOf(block[1]) + 2, text.length);
+      return fin !== -1 ? Math.max(fin, to) : full ? to : from;
+    }
+    if (/^(#{1,4}|[-*+•]|\d+[.)]|>)$/.test(word)) {  // значок списка или заголовка — вместе с первым словом
+      if (/\S/.test(text.slice(to, end))) return nextWord(text, to, full);
+      return closed ? to : from;
+    }
+    var marks = [['`', '`'], ['**', '**'], ['$', '$'], ['\\(', '\\)']];
+    for (var k = 0; k < marks.length; k++) {
+      var opened = head.split(marks[k][0]).length - 1, shut = marks[k][0] === marks[k][1] ? opened % 2 === 0 : head.split(marks[k][1]).length - 1 >= opened;
+      if (shut) continue;
+      var z = until(marks[k][1], to, end);
+      if (z !== -1 && z - to < 160) return z;
+      if (z === -1 && !closed && end - to < 160) return from;
+    }
+    return to;
   }
+
+  // Граница, до которой абзацы уже готовы и больше не изменятся: их не перерисовываем
+  function settled(text, from, to) {
+    var cut = text.lastIndexOf('\n\n', to - 1);
+    while (cut > from) {
+      var part = text.slice(from, cut);
+      if ((part.match(/^\s*(```|~~~)/gm) || []).length % 2 === 0 && part.split('$$').length % 2 && part.split('\\[').length === part.split('\\]').length) return cut + 2;
+      cut = text.lastIndexOf('\n\n', cut - 1);
+    }
+    return from;
+  }
+
+  function liveNode() {
+    var m = el('div', 'msg ai is-new is-typing');
+    var body = el('div', 'ai-body'), md = el('div', 'md'), tail = document.createDocumentFragment();
+    body.appendChild(md); m.appendChild(body);
+    var text = '', shown = 0, fixed = 0, kept = 0, full = false, onEnd = null, timer = null, budget = 1, at = 0;
+
+    function paint() {
+      var next = settled(text, fixed, shown), box = el('div');
+      while (md.childNodes.length > kept) md.removeChild(md.lastChild);
+      if (next > fixed) {
+        window.ViggoMarkdown.render(box, text.slice(fixed, next));
+        while (box.firstChild) md.appendChild(box.firstChild);
+        fixed = next; kept = md.childNodes.length;
+      }
+      window.ViggoMarkdown.render(box, text.slice(fixed, shown));
+      while (box.firstChild) tail.appendChild(box.firstChild);
+      md.appendChild(tail);
+    }
+    function finish() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (writer === api) writer = null;
+      var f = onEnd; onEnd = null;
+      if (f) f();
+    }
+    function tick() {
+      timer = null;
+      var now = Date.now(), left = (text.length - shown) / 6.5;
+      budget = Math.min(budget + Math.max(14, left / 3) * Math.min(now - at, 250) / 1000, 40);
+      at = now;
+      var before = shown;
+      while (budget >= 1 && shown < text.length) {
+        var to = nextWord(text, shown, full);
+        if (to <= shown) break;
+        shown = to; budget -= 1;
+      }
+      if (shown !== before) paint();
+      if (full && shown >= text.length) { finish(); return; }
+      if (shown < text.length || full) timer = setTimeout(tick, Math.max(40, (Date.now() - now) * 3));  // слабому телефону — реже
+    }
+    function wake() { if (!timer) { at = Date.now(); timer = setTimeout(tick, 0); } }
+    var api = {
+      node: m,
+      add: function (piece) { text += piece; wake(); },
+      // Ответ пришёл целиком: допечатываем и вызываем done
+      end: function (whole, done) {
+        onEnd = done; full = true;
+        if (whole && whole.slice(0, shown) === text.slice(0, shown)) text = whole;
+        if (calm.matches || document.hidden || !m.isConnected) finish(); else wake();
+      },
+      skip: function () { if (full) finish(); },
+      stop: function () { onEnd = null; finish(); }
+    };
+    // Не хочется ждать — касание показывает ответ целиком
+    m.addEventListener('click', function (e) { if (!e.target.closest('a, button') && !String(getSelection())) api.skip(); });
+    writer = api;
+    return api;
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && writer) writer.skip(); });
 
   // Общий путь для отправки и «Ответить заново»: поток, если он есть, иначе обычный запрос
   function ask(url, body, before) {
@@ -466,24 +598,32 @@
     if (window.ViggoPlugins) body.plugins = window.ViggoPlugins.active();
     var typing = typingNode();
     if (before) before.replaceWith(typing); else thread.appendChild(typing);
-    toBottom(true);
+    if (lastUser()) anchorTo(lastUser()); else reveal(typing);
     var live = null;
+    function start() { live = liveNode(); typing.replaceWith(live.node); }
     var call = Viggo.stream
       ? Viggo.stream(url + '?stream=1', body, function (ev) {
           if (ev.type !== 'delta') return;
-          if (!live) { live = liveNode(); typing.replaceWith(live.node); }
+          if (!live) start();
           live.add(ev.text);
         })
       : Viggo.post(url, body);
     return call.then(function (r) {
-      if (live) live.stop();
-      var spot = live ? live.node : typing;
-      if (!r.ok) { spot.remove(); var err = new Error(r.data.error || 'Не удалось получить ответ'); err.data = r.data; throw err; }
-      spot.replaceWith(aiNode(r.data.assistant_message, !live));
-      learnedNote(r.data.learned);
+      if (!r.ok) {
+        if (live) live.stop();
+        (live ? live.node : typing).remove();
+        var err = new Error(r.data.error || 'Не удалось получить ответ'); err.data = r.data; throw err;
+      }
+      if (!live) start();
+      var msg = r.data.assistant_message;
+      // Новый вопрос можно писать сразу: ответ допечатывается сам, экран при этом не двигаем
+      live.end(msg.content || '', function () {
+        if (!live.node.isConnected) return;  // уже открыли другой диалог
+        live.node.replaceWith(aiNode(msg));
+        learnedNote(r.data.learned);
+        markLast();
+      });
       if (r.data.conversation) { upsertConv(r.data.conversation); setTitle(r.data.conversation.title); setUrl(activeId); }
-      markLast();
-      toBottom(true);
       if (window.ViggoLimits) window.ViggoLimits.load();
       return r;
     });
@@ -499,14 +639,15 @@
       if (e.data && e.data.code === 'limit' && window.ViggoLimits) {
         // Лимит закончился: вопрос не сохранился — убираем его из ленты и возвращаем в поле ввода
         var mine = thread.querySelectorAll('.msg.user'); if (mine.length) mine[mine.length - 1].remove();
-        thread.appendChild(window.ViggoLimits.card(e.data));
+        var card = window.ViggoLimits.card(e.data);
+        dropAnchor(); thread.appendChild(card);
         if (!input.value) { input.value = text; input.dispatchEvent(new Event('input')); }
         toBottom(true);
         return;
       }
       // Повтор с тем же client_id: сервер не создаст второе сообщение
-      thread.appendChild(errorNode(e.message, function () { deliver(text, clientId, attIds); }));
-      toBottom(true);
+      var bad = errorNode(e.message, function () { deliver(text, clientId, attIds); });
+      thread.appendChild(bad); reveal(bad);
     }).then(function () { setSending(false); });
   }
 
@@ -515,9 +656,8 @@
     if (sending || !activeId) return;
     setSending(true);
     ask('/api/conversations/' + activeId + '/regenerate/', {}).catch(function (e) {
-      if (e.data && e.data.code === 'limit' && window.ViggoLimits) thread.appendChild(window.ViggoLimits.card(e.data));
-      else thread.appendChild(errorNode(e.message, answerLast));
-      toBottom(true);
+      var bad = e.data && e.data.code === 'limit' && window.ViggoLimits ? window.ViggoLimits.card(e.data) : errorNode(e.message, answerLast);
+      thread.appendChild(bad); reveal(bad);
     }).then(function () { setSending(false); });
   }
 
@@ -527,7 +667,7 @@
     var placeholder = el('div'); node.replaceWith(placeholder);
     ask('/api/conversations/' + activeId + '/regenerate/', {}, placeholder).catch(function (e) {
       thread.appendChild(node); markLast();
-      if (e.data && e.data.code === 'limit' && window.ViggoLimits) { thread.appendChild(window.ViggoLimits.card(e.data)); toBottom(true); return; }
+      if (e.data && e.data.code === 'limit' && window.ViggoLimits) { var card = window.ViggoLimits.card(e.data); thread.appendChild(card); reveal(card); return; }
       toast(e.message || 'Не получилось ответить заново', 'error');
     }).then(function () { setSending(false); });
   }
@@ -670,7 +810,7 @@
   // Клавиатура на телефоне: подгоняем высоту под видимую область
   if (window.visualViewport) {
     var vv = window.visualViewport;
-    var fit = function () { document.documentElement.style.setProperty('--vvh', vv.height + 'px'); if (document.activeElement === input) toBottom(true); };
+    var fit = function () { document.documentElement.style.setProperty('--vvh', vv.height + 'px'); if (anchor) { if (anchor.isConnected) anchorTop(); } else if (document.activeElement === input) toBottom(true); };
     vv.addEventListener('resize', fit); fit();
   }
 

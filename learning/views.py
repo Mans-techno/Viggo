@@ -9,6 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -16,7 +17,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
 from accounts.views import SecureAPIView
 
-from . import ai, daily, language, limits, onboarding, plugins, recall, subjects, topics
+from . import ai, daily, language, limits, onboarding, past, plugins, recall, subjects, topics
 from .models import IMPORTANT_TOPIC, Attachment, Conversation, MemoryFact, Message, TopicProgress
 from . import files as filetools
 
@@ -172,6 +173,17 @@ def context_for(conv, user):
     return facts, history
 
 
+def system_for(conv, user, facts, lang):
+    """Подсказка модели: кто ученик, конспект этого диалога и, если ученик о нём спрашивает, прошлое из других диалогов."""
+    said = [m.content for m in user._recent if m.role == "user"]
+    try:
+        before = past.context(user, conv, said, tight=sum(map(recall.size, user._recent)) > 9000)
+    except Exception:  # память — дополнение: из-за неё ученик не должен остаться без ответа
+        log.exception("Не удалось вспомнить прошлые диалоги")
+        before = ""
+    return recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv) + before
+
+
 def with_files(msg, full):
     """Текст сообщения + содержимое прикреплённых файлов. Старые файлы укорачиваем, чтобы не тратить контекст."""
     parts = [msg.content] if msg.content else []
@@ -203,7 +215,7 @@ def stream_answer(conv, user, user_msg, learned):
     """
     facts, history = context_for(conv, user)
     lang = language.reply_language(history, user.language)
-    system = recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv)
+    system = system_for(conv, user, facts, lang)
     photo_msg = recall.photo_message(user._recent, user_msg)
     images = image_urls(photo_msg) if photo_msg else []
     start = {"type": "start", "user_message": MessageSerializer(user_msg).data, "learned": learned}  # БД — до асинхронной части
@@ -279,8 +291,7 @@ def answer_for(conv, user):
     """Спрашивает модель по истории диалога и сохраняет ответ (или демо, если модель недоступна)."""
     facts, history = context_for(conv, user)
     lang = language.reply_language(history, user.language)
-    reply, model_id = ai.ask_in_language(
-        recall.with_summary(ai.build_system_prompt(user, facts, user._topics, lang), conv), history, lang)
+    reply, model_id = ai.ask_in_language(system_for(conv, user, facts, lang), history, lang)
     demo = reply is None
     if demo and getattr(conv, "_keep_old", False):
         return None
@@ -440,7 +451,8 @@ class MemoryView(SecureAPIView):
         return Response({"fact": FactSerializer(fact).data}, status=201)
 
     def delete(self, request):
-        # «Очистить память» забывает и факты, и темы с ошибками
+        # «Очистить память» забывает факты, темы с ошибками и то, что было в прошлых диалогах (сами диалоги остаются в списке)
+        type(request.user).objects.filter(pk=request.user.pk).update(forget_before=timezone.now())
         request.user.memory.all().delete()
         request.user.topics.all().delete()
         topics.skip_to_now(request.user)  # и старые вопросы заново не разбираем

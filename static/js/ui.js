@@ -54,7 +54,7 @@
   function initTooltips(root) {
     (root || document).querySelectorAll('[data-tooltip]').forEach(function (el) {
       if (el.dataset.tipReady) return; el.dataset.tipReady = '1';
-      el.addEventListener('mouseenter', function () { showTip(el); });
+      el.addEventListener('mouseenter', function () { if (matchMedia('(hover: hover)').matches) showTip(el); });  // на телефоне подсказка оставалась висеть
       el.addEventListener('focus', function () { if (el.matches(':focus-visible')) showTip(el); });
       ['mouseleave', 'blur', 'click'].forEach(function (ev) { el.addEventListener(ev, hideTip); });
     });

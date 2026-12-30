@@ -189,7 +189,7 @@
         return nl + ind + '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$';
       })
       .replace(/\\\[([\s\S]+?)\\\]/g, function (_, body) { return '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$'; })
-      .replace(/\\\(([^\n]+?)\\\)/g, function (_, body) { return '$' + body.trim() + '$'; })
+      .replace(/\\\(([^\n]+?)\\\)/g, function (_, body) { body = body.trim(); return /^[\d\s.,]+$/.test(body) ? body : '$' + body + '$'; })  // \(10\) — просто число: $10$ приняли бы за цену
       // Многострочный $$ … $$ (часто внутри пункта списка) — в одну строку с тем же отступом
       .replace(/(^|\n)([ \t]*)\$\$[ \t]*\n([\s\S]+?)\n[ \t]*\$\$/g, function (_, nl, ind, body) {
         return nl + ind + '$$' + body.replace(/\s*\n\s*/g, ' ').trim() + '$$';
