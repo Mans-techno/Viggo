@@ -251,6 +251,9 @@ EMAIL_READY = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 # Вход через Google: OAuth-клиент «Веб-приложение» в Google Cloud. Без них кнопка не показывается.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+# 1 — на Android аккаунт выбирается прямо в приложении. Включать, когда в Google Cloud создан
+# клиент типа Android (com.viggo.app и SHA-1 ключа подписи), иначе телефон покажет ошибку.
+GOOGLE_ANDROID = os.environ.get("GOOGLE_ANDROID", "") == "1"
 
 # Лимиты на ученика (токены модели): за последние 24 часа и за 7 дней. 0 — без лимита. Владелец без лимитов.
 LIMIT_DAY_TOKENS = int(os.environ.get("LIMIT_DAY_TOKENS", "100000"))

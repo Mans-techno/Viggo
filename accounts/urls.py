@@ -18,4 +18,5 @@ urlpatterns = [
     path("google/go/", google.go),
     path("google/callback/", google.callback),
     path("google/poll/", google.PollView.as_view()),
+    path("google/token/", google.TokenView.as_view()),
 ]

@@ -124,7 +124,7 @@
     $('mode-login').setAttribute('aria-pressed', String(!reg));
     $('mode-register').setAttribute('aria-pressed', String(reg));
     $('auth-title').textContent = reg ? 'Создай аккаунт' : 'С возвращением';
-    $('auth-sub').textContent = reg ? 'Viggo запомнит твой уровень и цели и будет объяснять под тебя.' : 'Продолжи учёбу с того места, где остановился.';
+    $('auth-sub').textContent = reg ? 'Viggo будет объяснять под твой уровень.' : 'Продолжи учёбу с того места, где остановился.';
     $('name-field').hidden = !reg;
     $('strength').hidden = !reg; $('strength-text').hidden = !reg;
     $('submit-text').textContent = reg ? 'Создать аккаунт' : 'Войти';
@@ -151,7 +151,7 @@
     if (v.length >= 8) score++; if (v.length >= 12) score++;
     if (/[a-zа-я]/.test(v) && /[A-ZА-Я]/.test(v)) score++;
     if (/\d/.test(v)) score++; if (/[^\w\s]/.test(v)) score++;
-    var levels = [['0%', 'var(--danger)', 'Минимум 8 символов. Не только цифры и не слишком простой.'],
+    var levels = [['0%', 'var(--danger)', 'Минимум 8 символов, не только цифры'],
       ['25%', 'var(--danger)', 'Слабый пароль'], ['50%', '#FBBF24', 'Средний пароль'],
       ['75%', '#FBBF24', 'Хороший пароль'], ['100%', 'var(--accent)', 'Надёжный пароль']];
     var l = levels[v ? Math.min(4, Math.max(1, score)) : 0];
@@ -200,6 +200,10 @@
   }
   function googleSave() { try { if (google) localStorage.setItem('viggo:google', JSON.stringify({ state: google.state, verifier: google.verifier, url: google.url, until: google.until })); else localStorage.removeItem('viggo:google'); } catch (e) {} }
   function googleStop() { if (google && google.timer) clearTimeout(google.timer); google = null; googleSave(); googleWaiting(false); }
+  function googleDone(r) {
+    setUser(r.data.user); location.hash = ''; route();
+    if (r.data.created) UI.toast('Аккаунт создан. Добро пожаловать в Viggo!', 'success');
+  }
   function googlePoll() {
     if (!google) return;
     if (Date.now() > google.until) { googleStop(); Viggo.toast('Время входа вышло. Нажми «Продолжить с Google» ещё раз.', 'error'); return; }
@@ -208,14 +212,45 @@
       if (google !== g) return;
       if (r.status === 202) { g.timer = setTimeout(googlePoll, 2000); return; }
       googleStop();
-      if (r.ok && r.data.user) {
-        setUser(r.data.user); location.hash = ''; route();
-        if (r.data.created) Viggo.toast('Аккаунт создан. Добро пожаловать в Viggo!', 'success');
-        return;
-      }
-      var err = $('form-error'); err.textContent = r.data.error || 'Не получилось войти через Google'; err.hidden = false;
+      if (r.ok && r.data.user) { googleDone(r); return; }
+      googleError(r.data.error || 'Не получилось войти через Google');
     }, function () { if (google === g) g.timer = setTimeout(googlePoll, 3000); });
   }
+  function googleError(text) { var err = $('form-error'); err.textContent = text; err.hidden = false; }
+  function googleBrowser() {
+    google.native = false;
+    googleSave(); googleWaiting(true);
+    openOutside(google.url);
+    google.timer = setTimeout(googlePoll, 2500);
+  }
+  // Android: окно выбора аккаунта показывает сам телефон. Если оно недоступно — вход через браузер.
+  var googleClient = '';
+  function googleNative() {
+    var bridge = window.ViggoAndroid;
+    if (!googleClient || !bridge || typeof bridge.googleSignIn !== 'function') return false;
+    google.native = true;  // ответ придёт от телефона, сервер не опрашиваем
+    UI.busy($('google-btn'), true);
+    bridge.googleSignIn(googleClient, google.state);
+    return true;
+  }
+  window.ViggoGoogle = {
+    token: function (state, idToken) {
+      if (!google || google.state !== state) return;
+      var g = google;
+      Viggo.googleToken(g.state, g.verifier, idToken).then(function (r) {
+        UI.busy($('google-btn'), false);
+        if (google !== g) return;
+        googleStop();
+        if (r.ok && r.data.user) { googleDone(r); return; }
+        googleError(r.data.error || 'Не получилось войти через Google');
+      }, function () { UI.busy($('google-btn'), false); googleStop(); UI.toast('Нет связи с сервером', 'error'); });
+    },
+    fail: function (state, cancelled) {
+      UI.busy($('google-btn'), false);
+      if (!google || google.state !== state) return;
+      if (cancelled) googleStop(); else googleBrowser();
+    }
+  };
   $('google-btn').addEventListener('click', function () {
     var btn = this, bytes = new Uint8Array(32);
     crypto.getRandomValues(bytes);
@@ -225,11 +260,9 @@
       return Viggo.googleStart(hex(h));
     }).then(function (r) {
       UI.busy(btn, false);
-      if (!r.ok) { var err = $('form-error'); err.textContent = r.data.error || 'Вход через Google сейчас недоступен'; err.hidden = false; return; }
+      if (!r.ok) { googleError(r.data.error || 'Вход через Google сейчас недоступен'); return; }
       google = { state: r.data.state, verifier: verifier, url: r.data.url, until: Date.now() + 9 * 60 * 1000 };
-      googleSave(); googleWaiting(true);
-      openOutside(r.data.url);
-      google.timer = setTimeout(googlePoll, 2500);
+      if (!googleNative()) googleBrowser();
     }, function () { UI.busy(btn, false); Viggo.toast('Нет связи с сервером', 'error'); });
   });
   // Если Android перезапустил приложение, пока шёл вход в браузере, — продолжаем ждать
@@ -242,7 +275,7 @@
   $('google-cancel').addEventListener('click', googleStop);
   // Вернулись в приложение из браузера — проверяем сразу, не дожидаясь таймера
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && google) { clearTimeout(google.timer); googlePoll(); }
+    if (!document.hidden && google && !google.native) { clearTimeout(google.timer); googlePoll(); }
   });
 
   /* ---------- Новая версия приложения ---------- */
@@ -250,6 +283,7 @@
   function serverInfo() {
     return Viggo.publicGet('/api/app/version/').then(function (r) {
       if (r.ok) {
+        googleClient = r.data.google_android || '';
         $('google-btn').hidden = !r.data.google; $('google-or').hidden = !r.data.google;
       }
       return r;

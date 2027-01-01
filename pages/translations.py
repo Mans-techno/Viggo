@@ -574,4 +574,47 @@ TEXTS = {
     "Память, диалоги или весь аккаунт — в настройках, без писем в поддержку.": (
         "Memory, chats or the whole account — in the settings, no need to write to support.",
         "Хотира, сӯҳбатҳо ё тамоми ҳисоб — дар танзимот, бе муроҷиат ба дастгирӣ."),
+    # Страница после входа через Google
+    "Вход через Google — Viggo": (
+        "Signing in with Google — Viggo",
+        "Воридшавӣ тавассути Google — Viggo"),
+    "Готово": (
+        "Done",
+        "Тайёр"),
+    "Ты вошёл через Google. Возвращайся в Viggo и продолжай учиться.": (
+        "You are signed in with Google. Go back to Viggo and keep learning.",
+        "Ту тавассути Google ворид шудӣ. Ба Viggo баргард ва омӯзишро идома деҳ."),
+    "Не получилось войти": (
+        "Could not sign in",
+        "Ворид шуда нашуд"),
+    "Вернуться в Viggo": (
+        "Back to Viggo",
+        "Бозгашт ба Viggo"),
+    "Эту вкладку можно закрыть.": (
+        "You can close this tab.",
+        "Ин варақаро пӯшидан мумкин аст."),
+    "Не открылось? Переключись на окно Viggo сам. Кнопка работает в последней версии приложения.": (
+        "Did not open? Switch to the Viggo window yourself. The button works in the latest version of the app.",
+        "Кушода нашуд? Худат ба равзанаи Viggo гузар. Тугма дар версияи охирини барнома кор мекунад."),
+    "Ссылка устарела. Вернись в Viggo и нажми «Продолжить с Google» ещё раз.": (
+        "The link has expired. Go back to Viggo and press the Google button again.",
+        "Муҳлати пайванд гузашт. Ба Viggo баргард ва тугмаи Google-ро боз пахш кун."),
+    "Вход занял слишком много времени. Вернись в Viggo и попробуй ещё раз.": (
+        "Signing in took too long. Go back to Viggo and try again.",
+        "Воридшавӣ аз ҳад зиёд вақт гирифт. Ба Viggo баргард ва боз кӯшиш кун."),
+    "Вход отменён. Вернись в Viggo, чтобы попробовать снова.": (
+        "Sign-in was cancelled. Go back to Viggo to try again.",
+        "Воридшавӣ бекор шуд. Барои кӯшиши дубора ба Viggo баргард."),
+    "Google не ответил. Вернись в Viggo и попробуй ещё раз.": (
+        "Google did not respond. Go back to Viggo and try again.",
+        "Google ҷавоб надод. Ба Viggo баргард ва боз кӯшиш кун."),
+    "Не получилось войти через Google": (
+        "Could not sign in with Google",
+        "Тавассути Google ворид шуда нашуд"),
+    "У этого аккаунта Google не подтверждена почта": (
+        "The email of this Google account is not verified",
+        "Почтаи ин аккаунти Google тасдиқ нашудааст"),
+    "Этот аккаунт отключён": (
+        "This account is disabled",
+        "Ин аккаунт ғайрифаъол аст"),
 }

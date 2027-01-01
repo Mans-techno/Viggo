@@ -1,0 +1,60 @@
+name: windows-check
+
+# Проверка приложения для Windows в ветках до слияния: собирает тестовый установщик
+# без выпуска в Releases. Ученики его не получают.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Интерфейс приложения
+        env:
+          VIGGO_API: https://viggo-blue.vercel.app
+          VIGGO_VERSION: 0.3.0
+          PYTHONIOENCODING: utf-8
+        run: python client/build.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Сборка установщика
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+      - name: Установка и ссылка viggo://
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
+          Start-Process $setup -ArgumentList "/S" -Wait
+          $cmd = (Get-ItemProperty "HKCU:\Software\Classes\viggo\shell\open\command")."(default)"
+          Write-Host "viggo:// -> $cmd"
+          if ($cmd -notmatch "viggo.exe") { throw "Ссылка viggo:// не зарегистрирована" }
+          $exe = [regex]::Match($cmd, '[A-Za-z]:\\[^"]+?\.exe').Value
+          Start-Process $exe
+          Start-Sleep 8
+          $before = @(Get-Process viggo -ErrorAction SilentlyContinue).Count
+          Start-Process "viggo://auth"
+          Start-Sleep 8
+          $after = @(Get-Process viggo -ErrorAction SilentlyContinue).Count
+          Write-Host "копий программы: до $before, после $after"
+          if ($before -ne 1 -or $after -ne 1) { throw "Ожидалась одна копия Viggo" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viggo-test-windows
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          retention-days: 7

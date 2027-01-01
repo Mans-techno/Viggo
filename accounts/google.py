@@ -6,6 +6,10 @@ Google не пускает вход внутри встроенных брауз
 3. Google возвращает его на /api/auth/google/callback/: сервер узнаёт почту и находит или создаёт аккаунт.
 4. Приложение каждые пару секунд спрашивает /api/auth/google/poll/ с секретом и получает свой вход.
 Без секрета вход забрать нельзя, даже зная ссылку.
+
+На Android браузер не нужен: телефон сам показывает окно выбора аккаунта и отдаёт id_token,
+приложение присылает его на /api/auth/google/token/. Этот токен пришёл не от Google напрямую,
+поэтому здесь обязательно проверяются подпись, получатель и одноразовый код (nonce = state).
 """
 import base64
 import hashlib
@@ -14,6 +18,7 @@ import logging
 import secrets
 from urllib.parse import urlencode
 
+import jwt
 import requests
 from django.conf import settings
 from django.core.cache import cache
@@ -34,6 +39,8 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 TTL = 600  # 10 минут на вход
 PREFIX = "viggo:google:"
+ISSUERS = ("https://accounts.google.com", "accounts.google.com")
+_keys = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", cache_keys=True, lifespan=3600, timeout=10)
 
 
 def enabled():
@@ -66,7 +73,7 @@ def go(request):
     """Открывается в браузере: отправляет к Google."""
     state = request.GET.get("s", "")
     if not enabled() or not cache.get(PREFIX + state):
-        return render(request, "v2/google_done.html", {"ok": False, "error": "Ссылка устарела. Вернись в Viggo и нажми «Войти через Google» ещё раз."}, status=400)
+        return render(request, "v2/google_done.html", {"ok": False, "error": "Ссылка устарела. Вернись в Viggo и нажми «Продолжить с Google» ещё раз."}, status=400)
     params = {"client_id": settings.GOOGLE_CLIENT_ID, "redirect_uri": _redirect_uri(request), "response_type": "code",
               "scope": "openid email profile", "state": state, "prompt": "select_account"}
     return HttpResponseRedirect(AUTH_URL + "?" + urlencode(params))
@@ -77,6 +84,36 @@ def _claims(id_token):
     payload = id_token.split(".")[1]
     payload += "=" * (-len(payload) % 4)
     return json.loads(base64.urlsafe_b64decode(payload))
+
+
+class GoogleError(Exception):
+    """Текст можно показать ученику."""
+
+
+def _account(claims):
+    """Находит или создаёт аккаунт по подтверждённой почте Google. Возвращает (user, created)."""
+    email = (claims.get("email") or "").lower()
+    if claims.get("aud") != settings.GOOGLE_CLIENT_ID or claims.get("iss") not in ISSUERS or not email:
+        raise GoogleError("Не получилось войти через Google")
+    if claims.get("email_verified") not in (True, "true"):
+        raise GoogleError("У этого аккаунта Google не подтверждена почта")
+    with transaction.atomic():
+        user = User.objects.filter(email=email).first()
+        created = False
+        if not user:
+            name = (claims.get("given_name") or claims.get("name") or email.split("@")[0]).strip()[:60]
+            user = User.objects.create_user(email=email, password=None, name=name or "Ученик")
+            created = True
+    if not user.is_active:
+        raise GoogleError("Этот аккаунт отключён")
+    return user, created
+
+
+def _verified_claims(id_token):
+    """Проверяет подпись Google, срок и получателя токена, который прислало приложение."""
+    key = _keys.get_signing_key_from_jwt(id_token).key
+    return jwt.decode(id_token, key, algorithms=["RS256"], audience=settings.GOOGLE_CLIENT_ID, leeway=30,
+                      options={"require": ["exp", "iat", "aud", "iss", "nonce"]})
 
 
 def callback(request):
@@ -99,23 +136,11 @@ def callback(request):
         cache.set(PREFIX + state, {**rec, "status": "error", "error": "Google не ответил. Попробуй ещё раз."}, TTL)
         return render(request, "v2/google_done.html", {"ok": False, "error": "Google не ответил. Вернись в Viggo и попробуй ещё раз."})
 
-    email = (claims.get("email") or "").lower()
-    ok_claims = (claims.get("aud") == settings.GOOGLE_CLIENT_ID and claims.get("iss") in ("https://accounts.google.com", "accounts.google.com")
-                 and claims.get("email_verified") in (True, "true") and email)
-    if not ok_claims:
-        cache.set(PREFIX + state, {**rec, "status": "error", "error": "Почта Google не подтверждена"}, TTL)
-        return render(request, "v2/google_done.html", {"ok": False, "error": "У этого аккаунта Google не подтверждена почта."})
-
-    with transaction.atomic():
-        user = User.objects.filter(email=email).first()
-        created = False
-        if not user:
-            name = (claims.get("given_name") or claims.get("name") or email.split("@")[0]).strip()[:60]
-            user = User.objects.create_user(email=email, password=None, name=name or "Ученик")
-            created = True
-    if not user.is_active:
-        cache.set(PREFIX + state, {**rec, "status": "error", "error": "Аккаунт отключён"}, TTL)
-        return render(request, "v2/google_done.html", {"ok": False, "error": "Этот аккаунт отключён."})
+    try:
+        user, created = _account(claims)
+    except GoogleError as e:
+        cache.set(PREFIX + state, {**rec, "status": "error", "error": str(e)}, TTL)
+        return render(request, "v2/google_done.html", {"ok": False, "error": str(e)})
     cache.set(PREFIX + state, {**rec, "status": "done", "user": user.pk, "created": created}, TTL)
     return render(request, "v2/google_done.html", {"ok": True, "name": user.name})
 
@@ -141,3 +166,35 @@ class PollView(SecureAPIView):
         user = User.objects.get(pk=rec["user"])
         resp = Response({"status": "done", "created": rec.get("created", False), "user": UserSerializer(user).data})
         return deliver(request, resp, *issue_tokens(user))
+
+
+class TokenView(AuthThrottled):
+    """Вход на Android без браузера: приложение присылает id_token, который выдал телефон."""
+
+    def post(self, request):
+        if not enabled():
+            return Response({"error": "Вход через Google пока не включён"}, status=503)
+        state, verifier, id_token = (request.data.get(k) for k in ("state", "verifier", "id_token"))
+        if not all(isinstance(v, str) and v for v in (state, verifier, id_token)) or len(id_token) > 8000:
+            return Response({"error": "Неверный запрос"}, status=400)
+        rec = cache.get(PREFIX + state)
+        if not rec or rec["status"] != "pending":
+            return Response({"error": "Время входа вышло. Попробуй ещё раз."}, status=410)
+        if not secrets.compare_digest(rec["hash"], _hash(verifier)):
+            return Response({"error": "Неверный запрос"}, status=403)
+        try:
+            claims = _verified_claims(id_token)
+        except jwt.PyJWKClientConnectionError:
+            log.warning("Google: не удалось получить ключи подписи")
+            return Response({"error": "Google не ответил. Попробуй ещё раз."}, status=502)
+        except jwt.PyJWTError as e:
+            log.warning("Google: токен приложения отклонён: %s", type(e).__name__)
+            return Response({"error": "Не получилось войти через Google"}, status=400)
+        if not secrets.compare_digest(str(claims.get("nonce")).encode(), state.encode()):
+            return Response({"error": "Не получилось войти через Google"}, status=400)
+        cache.delete(PREFIX + state)  # один код — один вход
+        try:
+            user, created = _account(claims)
+        except GoogleError as e:
+            return Response({"error": str(e)}, status=400)
+        return deliver(request, Response({"status": "done", "created": created, "user": UserSerializer(user).data}), *issue_tokens(user))

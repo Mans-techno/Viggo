@@ -51,8 +51,20 @@ fn is_own(url: &tauri::Url) -> bool {
     }
 }
 
+fn show_window(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 fn main() {
     tauri::Builder::default()
+        // Первым: ссылка viggo:// («Вернуться в Viggo» в браузере) запускает вторую копию программы,
+        // а она только поднимает уже открытое окно и закрывается. Поэтому и Viggo всегда один.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             watch_updates(app.handle().clone());

@@ -1056,6 +1056,68 @@ def test_google_rejects_unverified_email(settings, monkeypatch):
     assert p.status_code == 400
 
 
+# ---------- Google на Android: окно выбора аккаунта в приложении ----------
+VERIFIER = "v" * 40
+
+
+@pytest.fixture
+def google_app(settings, monkeypatch):
+    """Настоящие подписанные токены: ключ Google подменён своим."""
+    import hashlib
+    import time
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from accounts import google
+    _google_settings(settings)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(google._keys, "get_signing_key_from_jwt", lambda t: type("K", (), {"key": key.public_key()}))
+    app = client()
+    r = app.post("/api/auth/google/start/", {"verifier_hash": hashlib.sha256(VERIFIER.encode()).hexdigest()},
+                 content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    state = r.json()["state"]
+
+    def send(signer=key, verifier=VERIFIER, **claims):
+        now = int(time.time())
+        body = {"aud": "cid.apps.googleusercontent.com", "iss": "https://accounts.google.com", "email_verified": True,
+                "email": "phone@gmail.com", "given_name": "Фируз", "iat": now, "exp": now + 3600, "nonce": state, **claims}
+        return app.post("/api/auth/google/token/", {"state": state, "verifier": verifier, "id_token": jwt.encode(body, signer, "RS256")},
+                        content_type="application/json", HTTP_X_VIGGO_CLIENT="app")
+    send.rsa = rsa
+    return send
+
+
+def test_google_android_signs_in_once(google_app):
+    r = google_app()
+    assert r.status_code == 200 and r.json()["created"] is True
+    assert r.json()["access"] and r.json()["refresh"] and r.json()["user"]["email"] == "phone@gmail.com"
+    assert google_app().status_code == 410  # тот же код второй раз не подходит
+
+
+@pytest.mark.parametrize("bad", [
+    {"aud": "other.apps.googleusercontent.com"}, {"iss": "https://evil.example"}, {"nonce": "чужой"}, {"nonce": None},
+    {"exp": 1000}, {"email_verified": False}, {"email": ""},
+])
+def test_google_android_rejects_bad_token(google_app, bad):
+    assert google_app(**bad).status_code == 400
+    from accounts.models import User
+    assert not User.objects.exists()
+
+
+def test_google_android_rejects_foreign_signature_and_secret(google_app):
+    stranger = google_app.rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    assert google_app(signer=stranger).status_code == 400
+    assert google_app(verifier="x" * 40).status_code == 403
+    assert google_app().status_code == 200
+
+
+def test_google_android_switch(settings):
+    _google_settings(settings)
+    settings.GOOGLE_ANDROID = False
+    assert Client().get("/api/app/version/").json()["google_android"] == ""
+    settings.GOOGLE_ANDROID = True
+    assert Client().get("/api/app/version/").json()["google_android"] == "cid.apps.googleusercontent.com"
+
+
 def test_photo_survives_reasoning_param_error(settings, monkeypatch):
     """Раньше 400 из-за параметров рассуждения выключал зрение на час — теперь повторяем запрос без них."""
     import httpx

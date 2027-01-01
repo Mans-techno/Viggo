@@ -198,6 +198,12 @@
         return r;
       });
     },
+    googleToken: function (state, verifier, idToken) {
+      return raw('POST', '/api/auth/google/token/', { state: state, verifier: verifier, id_token: idToken }).then(function (r) {
+        if (r.ok && r.data.access) setTokens(r.data.access, r.data.refresh);
+        return r;
+      });
+    },
     publicGet: function (u) { return raw('GET', u); },
     setTokens: setTokens,
     hasSession: function () { return !!tokens; },

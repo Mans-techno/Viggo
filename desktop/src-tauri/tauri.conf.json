@@ -12,6 +12,15 @@
       "csp": null
     }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "viggo"
+        ]
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [

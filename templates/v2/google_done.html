@@ -1,22 +1,27 @@
 {% extends "v2/base.html" %}
-{% load static %}
-{% block lang %}ru{% endblock %}
-{% block title %}Вход через Google — Viggo{% endblock %}
+{% load static i18n_site %}
+{% block title %}{% t %}Вход через Google — Viggo{% endt %}{% endblock %}
 {% block head %}<meta name="robots" content="noindex"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
 {% block body %}
-<main id="main" class="page">
-  <div class="container page-narrow page-center">
-    <img src="{% static 'img/logo-mark.png' %}" alt="" width="72" height="72">
+<main id="main" class="done">
+  <div class="done-card">
+    <div class="done-mark{% if not ok %} is-bad{% endif %}">
+      <img src="{% static 'icons/icon-192.png' %}" alt="Viggo" width="72" height="72">
+      <span aria-hidden="true">
+        {% if ok %}<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg>{% else %}<svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg>{% endif %}
+      </span>
+    </div>
     {% if ok %}
-    <h1 class="page-title">Готово{% if name %}, {{ name }}{% endif %}!</h1>
-    <p class="lead">Ты вошёл в Viggo через Google. Вернись в приложение — оно откроется само через пару секунд.</p>
-    <p><a class="btn btn-primary btn-lg" href="viggo://auth">Вернуться в Viggo</a></p>
-    <p class="faint small">На компьютере просто переключись на окно Viggo. Эту вкладку можно закрыть.</p>
+    <h1>{% t %}Готово{% endt %}{% if name %}, {{ name }}{% endif %}!</h1>
+    <p>{% t %}Ты вошёл через Google. Возвращайся в Viggo и продолжай учиться.{% endt %}</p>
     {% else %}
-    <h1 class="page-title">Не получилось войти</h1>
-    <p class="lead">{{ error }}</p>
-    <p><a class="btn btn-secondary btn-lg" href="viggo://auth">Вернуться в Viggo</a></p>
+    <h1>{% t %}Не получилось войти{% endt %}</h1>
+    <p>{% tr error %}</p>
     {% endif %}
+    <a class="btn btn-primary btn-lg btn-block" id="back" href="viggo://auth">{% t %}Вернуться в Viggo{% endt %}</a>
+    <p class="done-hint" id="hint">{% t %}Эту вкладку можно закрыть.{% endt %}</p>
+    <p class="done-hint" id="hint-manual" role="status" hidden>{% t %}Не открылось? Переключись на окно Viggo сам. Кнопка работает в последней версии приложения.{% endt %}</p>
   </div>
 </main>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/google-done.js' %}"></script>{% endblock %}

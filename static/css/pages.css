@@ -39,3 +39,25 @@
 .lead.left { margin-bottom: var(--space-6); }
 .page-center { text-align: center; }
 .page-center .btn { margin: var(--space-4) 0; }
+
+/* Страница после входа через Google: карточка как на экране входа в приложении */
+.done { position: relative; min-height: 100dvh; display: grid; place-items: center; overflow: hidden; padding: var(--space-6) var(--space-5); }
+.done::before { content: ""; position: absolute; top: -260px; left: 50%; width: 760px; height: 620px; transform: translateX(-50%); background: var(--glow); pointer-events: none; }
+.done-card {
+  position: relative; width: 100%; max-width: 420px; display: grid; justify-items: center; text-align: center;
+  padding: var(--space-10) var(--space-8) var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent); box-shadow: var(--shadow-lg);
+}
+.done-mark { position: relative; width: 72px; height: 72px; margin-bottom: var(--space-6); }
+.done-mark img { width: 72px; height: 72px; border-radius: 20px; box-shadow: var(--shadow-md); }
+.done-mark span { position: absolute; right: -10px; bottom: -10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); border: 4px solid var(--surface-1); }
+.done-mark svg { width: 18px; height: 18px; fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.done-mark.is-bad span { background: var(--danger); }
+.done-mark.is-bad svg { stroke: var(--bg); }
+.done-card h1 { font-size: clamp(1.625rem, 1.4rem + 1vw, 2rem); line-height: 1.15; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.done-card p { margin: var(--space-3) 0 var(--space-8); color: var(--text-muted); max-width: 32ch; }
+.done-card .done-hint { margin: var(--space-4) 0 0; font-size: var(--text-xs); color: var(--text-faint); }
+.done-card .done-hint[hidden] { display: none; }
+.done-mark path { stroke-dasharray: 24; animation: done-draw .45s var(--ease-out) .15s backwards; }
+@keyframes done-draw { from { stroke-dashoffset: 24; } }
+@media (prefers-reduced-motion: reduce) { .done-mark path { animation: none; } }

@@ -20,6 +20,8 @@ import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
 /**
  * Viggo для Android.
  *
@@ -178,6 +180,22 @@ public class MainActivity extends Activity {
             ReminderWorker.schedule(MainActivity.this, true);
         }
 
+        /** «Продолжить с Google»: окно выбора аккаунта поверх Viggo, без браузера. */
+        @JavascriptInterface
+        public void googleSignIn(String clientId, String state) {
+            runOnUiThread(() -> GoogleSignIn.start(MainActivity.this, clientId, state, new GoogleSignIn.Result() {
+                @Override
+                public void token(String idToken) {
+                    callPage("token", JSONObject.quote(state) + "," + JSONObject.quote(idToken));
+                }
+
+                @Override
+                public void fail(boolean cancelled) {
+                    callPage("fail", JSONObject.quote(state) + "," + cancelled);
+                }
+            }));
+        }
+
         @JavascriptInterface
         public boolean notificationsAllowed() {
             if (android.os.Build.VERSION.SDK_INT < 33) {
@@ -193,6 +211,10 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAllowed()) return;
             runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, ASK_NOTIFY));
         }
+    }
+
+    private void callPage(String method, String args) {
+        if (web != null) web.evaluateJavascript("window.ViggoGoogle && ViggoGoogle." + method + "(" + args + ");", null);
     }
 
     private static String clip(String s, int max) {

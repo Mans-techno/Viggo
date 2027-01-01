@@ -5,3 +5,7 @@ staticfiles/
 .pytest_cache/
 .venv/
 client/dist/
+
+# Сборка Android
+android/.gradle/
+android/app/build/
