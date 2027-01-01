@@ -47,7 +47,7 @@
         node = el('span', 'md-math md-math-block'); node.dataset.math = t.slice(2, -2); node.dataset.display = '1'; node.textContent = node.dataset.math;
       }
       else if (m[7]) {
-        node = el('a'); node.href = m[8]; node.target = '_blank'; node.rel = 'noopener noreferrer';
+        node = el('a'); node.href = m[8]; if (!window.VIGGO_APP) node.target = '_blank'; node.rel = 'noopener noreferrer';  // в приложении внешние ссылки и так открывает браузер
         node.textContent = t.slice(1, t.indexOf(']('));
       }
       parent.appendChild(node);

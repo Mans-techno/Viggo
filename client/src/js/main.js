@@ -187,8 +187,10 @@
 
   /* ---------- Вход через Google (в обычном браузере, приложение ждёт результат) ---------- */
   var google = null;  // { state, verifier, url, timer, until }
+  // Без target="_blank": приложение для Windows новые окна не открывает, и ссылка терялась.
+  // Обычный переход на чужой адрес и Windows, и Android перехватывают и открывают в браузере.
   function openOutside(url) {
-    var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    var a = document.createElement('a'); a.href = url; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
   }
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
@@ -520,9 +522,7 @@
     Viggo.post('/api/training/link/', {}).then(function (r) {
       UI.busy(btn, false);
       if (!r.ok) { UI.toast(r.data.error || 'Не получилось создать ссылку', 'error'); return; }
-      var a = document.createElement('a');
-      a.href = r.data.url + (bad ? '&bad=1' : ''); a.target = '_blank'; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
+      openOutside(r.data.url + (bad ? '&bad=1' : ''));
     });
   }
   $('tr-export').addEventListener('click', function () { exportTraining(this, false); });

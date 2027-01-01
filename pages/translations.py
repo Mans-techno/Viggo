@@ -373,9 +373,15 @@ TEXTS = {
     "Политика конфиденциальности": (
         "Privacy policy",
         "Сиёсати махфият"),
-    "Обновлено 30 декабря 2026": (
-        "Updated 30 December 2026",
-        "Навсозӣ: 30 декабри 2026"),
+    "Обновлено 1 января 2027": (
+        "Updated 1 January 2027",
+        "Навсозӣ: 1 январи 2027"),
+    "Вход через Google": (
+        "Signing in with Google",
+        "Воридшавӣ тавассути Google"),
+    "Если ты входишь через Google, мы получаем от него твоё имя и email и используем их только для аккаунта Viggo. Пароль Google мы не видим, доступа к твоей почте, файлам и контактам у нас нет.": (
+        "If you sign in with Google, we receive your name and email from it and use them only for your Viggo account. We never see your Google password and have no access to your mail, files or contacts.",
+        "Агар ту тавассути Google ворид шавӣ, мо аз он ном ва email-и туро мегирем ва онҳоро танҳо барои аккаунти Viggo истифода мебарем. Мо пароли Google-и туро намебинем ва ба почта, файлҳо ва контактҳои ту дастрасӣ надорем."),
     "Что мы храним": (
         "What we store",
         "Мо чиро нигоҳ медорем"),
