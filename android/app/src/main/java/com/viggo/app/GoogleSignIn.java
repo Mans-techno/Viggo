@@ -69,8 +69,9 @@ final class GoogleSignIn {
         public void onError(GetCredentialException e) {
             String text = String.valueOf(e.getMessage());
             Log.w("Viggo", "Google: " + e.getClass().getSimpleName() + " " + text);
-            // «[16] Account reauth failed» приходит как отмена, хотя человек ничего не закрывал
-            result.fail(e instanceof GetCredentialCancellationException && !text.contains("[16]"));
+            // Эти сбои Google тоже присылает как отмену, хотя человек ничего не закрывал: тогда нужен браузер
+            boolean broken = text.contains("reauth") || text.contains("28444");
+            result.fail(e instanceof GetCredentialCancellationException && !broken);
         }
     }
 }
