@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}{% t %}Viggo — персональный AI-наставник{% endt %}{% endblock %}</title>
 <meta name="description" content="{% block description %}{% t %}Viggo — персональный AI-наставник: подстраивается под твой уровень, объясняет сложные темы и помнит твой прогресс.{% endt %}{% endblock %}">
-<link rel="alternate" hreflang="tg" href="{{ SITE_URL }}?lang=tg">
+<link rel="canonical" href="{{ CANONICAL }}">
+<meta property="og:site_name" content="Viggo">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ CANONICAL }}">
+<meta property="og:image" content="{{ SITE_ROOT }}{% static 'icons/icon-512.png' %}">
+<meta name="twitter:card" content="summary">
+{% if GOOGLE_SITE_VERIFICATION %}<meta name="google-site-verification" content="{{ GOOGLE_SITE_VERIFICATION }}">
+{% endif %}<link rel="alternate" hreflang="tg" href="{{ SITE_URL }}?lang=tg">
 <link rel="alternate" hreflang="en" href="{{ SITE_URL }}?lang=en">
 <link rel="alternate" hreflang="ru" href="{{ SITE_URL }}?lang=ru">
 <link rel="alternate" hreflang="x-default" href="{{ SITE_URL }}">

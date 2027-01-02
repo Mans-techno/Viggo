@@ -255,6 +255,9 @@ GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 # клиент типа Android (com.viggo.app и SHA-1 ключа подписи), иначе телефон покажет ошибку.
 GOOGLE_ANDROID = os.environ.get("GOOGLE_ANDROID", "") == "1"
 
+# Подтверждение сайта в Google Search Console: код из тега google-site-verification (не секрет)
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+
 # Лимиты на ученика (токены модели): за последние 24 часа и за 7 дней. 0 — без лимита. Владелец без лимитов.
 LIMIT_DAY_TOKENS = int(os.environ.get("LIMIT_DAY_TOKENS", "100000"))
 LIMIT_WEEK_TOKENS = int(os.environ.get("LIMIT_WEEK_TOKENS", "400000"))

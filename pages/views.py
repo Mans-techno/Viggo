@@ -9,10 +9,11 @@ from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
+from django.utils.html import escape
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
-from .i18n import translate
+from .i18n import LANGS, translate
 
 
 def _page(template, **ctx):
@@ -66,8 +67,25 @@ def server_error(request):
 @require_GET
 def robots_txt(request):
     # Личные разделы и API не индексируются
-    lines = ["User-agent: *", "Disallow: /app/", "Disallow: /settings/", "Disallow: /api/", "Allow: /"]
+    lines = ["User-agent: *", "Disallow: /app/", "Disallow: /settings/", "Disallow: /api/", "Allow: /",
+             "", "Sitemap: " + request.build_absolute_uri("/sitemap.xml")]
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+
+SITEMAP = ("/", "/download/", "/help/", "/privacy/", "/terms/")
+
+
+@require_GET
+def sitemap_xml(request):
+    """Карта сайта для поисковиков: каждая страница и её версии на трёх языках."""
+    out = ['<?xml version="1.0" encoding="UTF-8"?>',
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    for path in SITEMAP:
+        url = escape(request.build_absolute_uri(path))
+        links = "".join(f'<xhtml:link rel="alternate" hreflang="{code}" href="{url}?lang={code}"/>' for code in LANGS)
+        links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{url}"/>'
+        out += [f"<url><loc>{loc}</loc>{links}</url>" for loc in (url, *(f"{url}?lang={code}" for code in LANGS))]
+    return HttpResponse("\n".join(out + ["</urlset>"]) + "\n", content_type="application/xml")
 
 
 @require_GET

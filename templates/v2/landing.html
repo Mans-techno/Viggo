@@ -1,7 +1,33 @@
 {% extends "v2/base.html" %}
 {% load static i18n_site %}
 {% block title %}{% t %}Viggo — персональный AI-наставник для учёбы{% endt %}{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}">
+{# Имя сайта для Google: без этой разметки в поиске вместо Viggo пишется Vercel #}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "{{ SITE_ROOT }}/#website",
+      "name": "Viggo",
+      "alternateName": ["ViggoAI", "Viggo AI"],
+      "url": "{{ SITE_ROOT }}/",
+      "inLanguage": ["tg", "ru", "en"],
+      "publisher": {"@id": "{{ SITE_ROOT }}/#organization"}
+    },
+    {
+      "@type": "Organization",
+      "@id": "{{ SITE_ROOT }}/#organization",
+      "name": "Viggo",
+      "alternateName": "ViggoAI",
+      "url": "{{ SITE_ROOT }}/",
+      "logo": "{{ SITE_ROOT }}{% static 'icons/icon-512.png' %}",
+      "sameAs": ["https://www.instagram.com/viggoai/"]
+    }
+  ]
+}
+</script>{% endblock %}
 {% block body %}
 {% include "v2/_nav.html" %}
 <main id="main">

@@ -18,6 +18,7 @@ urlpatterns = [
     path("privacy/", pages.privacy, name="privacy"),
     path("terms/", pages.terms, name="terms"),
     path("robots.txt", pages.robots_txt),
+    path("sitemap.xml", pages.sitemap_xml),
     path("ui/", pages.ui_kit),
     path("offline/", pages.offline),
     path("healthz", pages.healthz),
