@@ -61,9 +61,12 @@ TEXTS = {
     "Условия использования": (
         "Terms of use",
         "Шартҳои истифода"),
-    "Viggo — персональный AI-наставник для учёбы": (
-        "Viggo — a personal AI tutor for studying",
-        "Viggo — устоди шахсии AI барои таҳсил"),
+    "Viggo AI — ИИ-репетитор для учёбы": (
+        "Viggo AI — your AI tutor for studying",
+        "Viggo AI — репетитори зеҳни сунъӣ барои таҳсил"),
+    "Viggo объясняет сложные темы по шагам, подстраивается под твой уровень и помнит, что ты уже прошёл. Бесплатно для Android и Windows.": (
+        "Viggo explains difficult topics step by step, adapts to your level and remembers what you have covered. Free for Android and Windows.",
+        "Viggo мавзӯъҳои душворро қадам ба қадам мефаҳмонад, ба сатҳи ту мувофиқ мешавад ва дар ёд дорад, ки чиро омӯхтаӣ. Барои Android ва Windows ройгон."),
     "учится каждый день": (
         "learns every day",
         "ҳар рӯз меомӯзад"),
