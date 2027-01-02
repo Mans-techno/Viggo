@@ -11,6 +11,8 @@ on:
       - "desktop/**"
       - "client/**"
       - "static/css/**"
+      - "!static/css/landing.css"  # только сайт, в приложения не входит
+      - "!static/css/pages.css"
       - "static/js/**"
       - "static/vendor/**"
       - ".github/workflows/apps.yml"
