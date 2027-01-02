@@ -154,7 +154,7 @@
   .footer-grid { grid-template-columns: 1fr 1fr; }
   /* Информация: два столбца на одной сетке с колонками выше */
   .footer-info { grid-column: 1 / -1; }
-  .footer-info ul { grid-template: repeat(3, auto) / minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; column-gap: var(--space-10); }  /* до 6 ссылок: по три в столбце */
+  .footer-info ul { grid-template: repeat(2, auto) / minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; column-gap: var(--space-10); }  /* четыре ссылки: два на два */
 }
 @media (prefers-reduced-motion: reduce) {
   .js-reveal .reveal { opacity: 1; transform: none; }
