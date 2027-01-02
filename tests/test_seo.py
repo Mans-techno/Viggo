@@ -39,3 +39,11 @@ def test_verification_code(settings):
     assert "google-site-verification" not in Client().get("/").content.decode()
     settings.GOOGLE_SITE_VERIFICATION = "abc123"
     assert '<meta name="google-site-verification" content="abc123">' in Client().get("/").content.decode()
+
+
+@pytest.mark.parametrize("path, kind, magic", [("/favicon.ico", "image/x-icon", b"\x00\x00\x01\x00"), ("/favicon-120.png", "image/png", b"\x89PNG")])
+def test_search_engines_find_the_icon(path, kind, magic):
+    c = Client()
+    r = c.get(path)
+    assert r.status_code == 200 and r["Content-Type"] == kind and r.content.startswith(magic)
+    assert f'href="{path}"' in c.get("/").content.decode()

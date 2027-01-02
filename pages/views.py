@@ -11,7 +11,7 @@ from django.shortcuts import render
 from django.templatetags.static import static
 from django.utils.html import escape
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_safe
 
 from .i18n import LANGS, translate
 
@@ -116,6 +116,15 @@ def manifest(request):
         ],
     }
     return HttpResponse(json.dumps(data, ensure_ascii=False), content_type="application/manifest+json")
+
+
+@require_safe
+def favicon(request, name, kind):
+    """Значок с постоянным адресом в корне сайта: там его ищут Яндекс, Google и браузеры."""
+    with open(finders.find(f"img/{name}"), "rb") as f:
+        resp = HttpResponse(f.read(), content_type=kind)
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @require_GET

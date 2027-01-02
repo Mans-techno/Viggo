@@ -19,6 +19,8 @@ urlpatterns = [
     path("privacy/", pages.privacy, name="privacy"),
     path("terms/", pages.terms, name="terms"),
     path("robots.txt", pages.robots_txt),
+    path("favicon.ico", pages.favicon, {"name": "favicon.ico", "kind": "image/x-icon"}),
+    path("favicon-120.png", pages.favicon, {"name": "favicon-120.png", "kind": "image/png"}),
     path("sitemap.xml", pages.sitemap_xml),
     path("ui/", pages.ui_kit),
     path("offline/", pages.offline),
