@@ -617,4 +617,59 @@ TEXTS = {
     "Этот аккаунт отключён": (
         "This account is disabled",
         "Ин аккаунт ғайрифаъол аст"),
+    # О Viggo
+    "О Viggo": (
+        "About Viggo",
+        "Дар бораи Viggo"),
+    "О Viggo — AI-репетитор для учёбы": (
+        "About Viggo — an AI tutor for studying",
+        "Дар бораи Viggo — репетитори AI барои таҳсил"),
+    "Что такое Viggo, чему он учит, на каких языках говорит и кто его создал.": (
+        "What Viggo is, what it teaches, which languages it speaks and who created it.",
+        "Viggo чист, чиро меомӯзонад, бо кадом забонҳо гап мезанад ва онро кӣ сохтааст."),
+    "Viggo (ViggoAI) — AI-репетитор из Таджикистана. Он объясняет темы по шагам, подстраивается под уровень ученика и помнит, что тот уже прошёл.": (
+        "Viggo (ViggoAI) is an AI tutor from Tajikistan. It explains topics step by step, adapts to the student's level and remembers what they have already covered.",
+        "Viggo (ViggoAI) — репетитори AI аз Тоҷикистон аст. Он мавзӯъҳоро қадам ба қадам мефаҳмонад, ба сатҳи хонанда мутобиқ мешавад ва дар ёд дорад, ки ӯ чиро омӯхтааст."),
+    "Чем Viggo отличается от обычного чат-бота": (
+        "How Viggo differs from an ordinary chatbot",
+        "Фарқи Viggo аз чат-боти оддӣ"),
+    "Viggo не просто даёт готовый ответ, а помогает разобраться: объясняет по шагам, приводит примеры и проверяет, понял ли ты. Он запоминает трудные темы и ошибки и возвращается к ним позже. Всё, что он запомнил, можно посмотреть и удалить.": (
+        "Viggo does not just hand over an answer. It helps you understand: it explains step by step, gives examples and checks whether you got it. It remembers difficult topics and mistakes and returns to them later. You can see and delete everything it remembers.",
+        "Viggo танҳо ҷавоби тайёр намедиҳад, балки барои фаҳмидан ёрӣ мерасонад: қадам ба қадам мефаҳмонад, мисол меорад ва месанҷад, ки фаҳмидӣ ё не. Он мавзӯъҳои душвор ва хатоҳоро дар ёд мегирад ва баъдтар ба онҳо бармегардад. Ҳама чизи дарёдмондаро дидан ва нест кардан мумкин аст."),
+    "Чему учит Viggo": (
+        "What Viggo teaches",
+        "Viggo чиро меомӯзонад"),
+    "Лучше всего Viggo объясняет Python и SQL. С математикой, английским и другими предметами помогает на базовом уровне.": (
+        "Viggo is best at explaining Python and SQL. It helps with maths, English and other subjects at a basic level.",
+        "Viggo Python ва SQL-ро беҳтар аз ҳама мефаҳмонад. Дар математика, забони англисӣ ва фанҳои дигар дар сатҳи ибтидоӣ ёрӣ мерасонад."),
+    "Языки": (
+        "Languages",
+        "Забонҳо"),
+    "Viggo отвечает на таджикском, русском и английском.": (
+        "Viggo answers in Tajik, Russian and English.",
+        "Viggo бо забонҳои тоҷикӣ, русӣ ва англисӣ ҷавоб медиҳад."),
+    "Где работает и сколько стоит": (
+        "Where it works and what it costs",
+        "Дар куҷо кор мекунад ва чанд пул аст"),
+    "Viggo — отдельное приложение для Android 8 и новее и для Windows 10 и 11. Сейчас оно бесплатное, но количество вопросов за день и неделю ограничено.": (
+        "Viggo is a separate app for Android 8 and newer and for Windows 10 and 11. It is currently free, with daily and weekly limits on use.",
+        "Viggo барномаи алоҳида барои Android 8 ва навтар ва барои Windows 10 ва 11 аст. Ҳоло он ройгон аст, аммо миқдори саволҳо дар як рӯз ва як ҳафта маҳдуд аст."),
+    "На чём работает": (
+        "What it runs on",
+        "Дар асоси чӣ кор мекунад"),
+    "Сейчас Viggo использует открытые языковые модели, настроенные для учёбы. Параллельно мы обучаем собственную модель. Viggo может ошибаться, поэтому важные ответы проверяй по учебнику или у учителя.": (
+        "Viggo currently uses open language models set up for studying. Meanwhile, we are training our own model. Viggo can make mistakes, so check important answers in a textbook or with a teacher.",
+        "Ҳоло Viggo моделҳои забонии кушодаро истифода мебарад, ки барои таҳсил танзим шудаанд. Ҳамзамон мо модели худамонро таълим медиҳем. Viggo метавонад хато кунад, бинобар ин ҷавобҳои муҳимро аз китоби дарсӣ ё муаллим санҷ."),
+    "Кто создал Viggo": (
+        "Who created Viggo",
+        "Viggo-ро кӣ сохтааст"),
+    "Viggo создал Мухаммадамин — разработчик из Таджикистана и основатель проекта.": (
+        "Viggo was created by Muhammadamin, a developer from Tajikistan and the founder of the project.",
+        "Viggo-ро Муҳаммадамин — барномасоз аз Тоҷикистон ва асосгузори лоиҳа — сохтааст."),
+    "Новости и видео": (
+        "News and videos",
+        "Хабарҳо ва видеоҳо"),
+    "Попробовать Viggo": (
+        "Try Viggo",
+        "Viggo-ро санҷ"),
 }

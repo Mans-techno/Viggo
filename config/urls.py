@@ -13,6 +13,7 @@ urlpatterns = [
     path("register/", pages.register, name="register"),
     path("app/", pages.app, name="app"),
     path("settings/", pages.settings_page, name="settings"),
+    path("about/", pages.about, name="about"),
     path("help/", pages.help_page, name="help"),
     path("download/", pages.download, name="download"),
     path("privacy/", pages.privacy, name="privacy"),

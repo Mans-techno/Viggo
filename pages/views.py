@@ -43,6 +43,7 @@ SUBJECTS = [
 ]
 
 landing = _page("v2/landing.html", subjects=SUBJECTS)
+about = _page("v2/about.html")
 privacy = _page("v2/privacy.html")
 terms = _page("v2/terms.html")
 login = _page("v2/auth.html", mode="login")
@@ -72,7 +73,7 @@ def robots_txt(request):
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
 
 
-SITEMAP = ("/", "/download/", "/help/", "/privacy/", "/terms/")
+SITEMAP = ("/", "/about/", "/download/", "/help/", "/privacy/", "/terms/")
 
 
 @require_GET

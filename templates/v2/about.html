@@ -1,0 +1,31 @@
+{% extends "v2/base.html" %}
+{% load static i18n_site %}
+{% block title %}{% t %}О Viggo — AI-репетитор для учёбы{% endt %}{% endblock %}
+{% block description %}{% t %}Что такое Viggo, чему он учит, на каких языках говорит и кто его создал.{% endt %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/landing.css' %}"><link rel="stylesheet" href="{% static 'css/pages.css' %}">{% endblock %}
+{% block body %}
+{% include "v2/_nav.html" %}
+<main id="main" class="page">
+  <article class="container page-narrow prose">
+    <h1 class="page-title">{% t %}О Viggo{% endt %}</h1>
+    <p>{% t %}Viggo (ViggoAI) — AI-репетитор из Таджикистана. Он объясняет темы по шагам, подстраивается под уровень ученика и помнит, что тот уже прошёл.{% endt %}</p>
+    <h2>{% t %}Чем Viggo отличается от обычного чат-бота{% endt %}</h2>
+    <p>{% t %}Viggo не просто даёт готовый ответ, а помогает разобраться: объясняет по шагам, приводит примеры и проверяет, понял ли ты. Он запоминает трудные темы и ошибки и возвращается к ним позже. Всё, что он запомнил, можно посмотреть и удалить.{% endt %}</p>
+    <h2>{% t %}Чему учит Viggo{% endt %}</h2>
+    <p>{% t %}Лучше всего Viggo объясняет Python и SQL. С математикой, английским и другими предметами помогает на базовом уровне.{% endt %}</p>
+    <h2>{% t %}Языки{% endt %}</h2>
+    <p>{% t %}Viggo отвечает на таджикском, русском и английском.{% endt %}</p>
+    <h2>{% t %}Где работает и сколько стоит{% endt %}</h2>
+    <p>{% t %}Viggo — отдельное приложение для Android 8 и новее и для Windows 10 и 11. Сейчас оно бесплатное, но количество вопросов за день и неделю ограничено.{% endt %}</p>
+    <h2>{% t %}На чём работает{% endt %}</h2>
+    <p>{% t %}Сейчас Viggo использует открытые языковые модели, настроенные для учёбы. Параллельно мы обучаем собственную модель. Viggo может ошибаться, поэтому важные ответы проверяй по учебнику или у учителя.{% endt %}</p>
+    <h2>{% t %}Кто создал Viggo{% endt %}</h2>
+    <p>{% t %}Viggo создал Мухаммадамин — разработчик из Таджикистана и основатель проекта.{% endt %}</p>
+    <h2>{% t %}Новости и видео{% endt %}</h2>
+    <p><a href="https://www.instagram.com/viggoai/" rel="noopener">Instagram @viggoai</a></p>
+    <h2>{% t %}Попробовать Viggo{% endt %}</h2>
+    <p><a class="btn btn-primary" href="/download/">{% t %}Скачать приложение{% endt %}</a></p>
+  </article>
+</main>
+{% include "v2/_footer.html" %}
+{% endblock %}
